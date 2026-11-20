@@ -60,24 +60,36 @@ enum { BLIP_PLOP, BLIP_TOC };
 enum { BASS_OFF, BASS_SUB, BASS_ROND, BASS_ACID, BASS_REESE, BASS_PLUCK, BASS_FM,
        /* synth basses from the engine's bass table (bass_def_t) */
        BASS_MOOG, BASS_FUNK, BASS_JUNO, BASS_808, BASS_HOUSE, BASS_ACIDSQ, BASS_ACID24, BASS_DX, BASS_FMTECH,
-       BASS_REESEDEEP, BASS_WOBBLE, BASS_HOOK, BASS_PICK, BASS_DARKPULSE, NBASS_SOUND };
+       BASS_REESEDEEP, BASS_WOBBLE, BASS_HOOK, BASS_PICK, BASS_DARKPULSE,
+       BASS_ORGAN, BASS_UPRIGHT, BASS_SUPERSAW, BASS_CLAV, BASS_ELECTRO, BASS_GROWL, BASS_DEEPSUB, BASS_ARP, BASS_FMSLAP,
+       NBASS_SOUND };
 enum { MOTIF_SUIT, MOTIF_TENUE, MOTIF_CONTRE, MOTIF_OCTAVES, MOTIF_UN, MOTIF_GALOP, MOTIF_SYNCOPE, MOTIF_ROULE,
        /* patterns by style (MOTIF_STR): x note, X accent, o octave up, 5 fifth up, 7 flat seventh up, - tie, . rest */
        MOTIF_DISCO, MOTIF_PULSE8, MOTIF_HOUSE, MOTIF_TECHNO, MOTIF_REGGAE, MOTIF_DUB, MOTIF_FUNK, MOTIF_SLAP,
        MOTIF_WALK, MOTIF_ACIDA, MOTIF_ACIDB, MOTIF_TRANCE, MOTIF_TRAP, MOTIF_SYNTHWAVE, MOTIF_BOSSA, MOTIF_DNB,
-       MOTIF_POSTPUNK, MOTIF_HOOKA, MOTIF_HOOKB, MOTIF_LEGATO8, MOTIF_GOTHRUN, NMOTIF };
+       MOTIF_POSTPUNK, MOTIF_HOOKA, MOTIF_HOOKB, MOTIF_LEGATO8, MOTIF_GOTHRUN,
+       MOTIF_MOTOWN, MOTIF_BLUESWALK, MOTIF_SKAWALK, MOTIF_DEMBOW, MOTIF_HALFSTEP, MOTIF_GARAGE, MOTIF_AFRO, MOTIF_ARPUP,
+       MOTIF_PEDAL, MOTIF_BOOMBAP, MOTIF_ROOTS, MOTIF_TUMBAO, MOTIF_BOSSA2, MOTIF_ELECTRO, MOTIF_STADIUM, MOTIF_SYNC16,
+       NMOTIF };
 
 void eng_init(void);
 void eng_sound(const sound_t *p);
 void eng_rhythm(const rhythm_t *r);
 void eng_chord(const float notes[4], float bass, float glide_s);
 void eng_stop(void);
+/* the glide time (s) for the loop's chord changes (a key's own chord change carries its glide in eng_chord) */
+void eng_glide(float glide_s);
 /* an outside MIDI clock's beat: the even step STEP (0..15) began at AT_MS (plat_ms); STEP -1: the clock is gone */
 void eng_sync(int step, uint32_t at_ms);
 /* side: sidechain amount 0..1; drums_on: the drum kit plays while chords play (its kicks pump the sidechain) */
 void eng_params(float bpm, float cut_hz, float q, float side, int drums_on);
 /* all 0..1 */
 void eng_fx(float reverb, float delay, float trem, float chorus);
+/* FX page 2, all 0..1: rotary speaker, chorus 2, plate reverb, hall reverb */
+/* MIDI out's mode: 0 = whole notes (the chord and the bass root, on when the chord starts or changes, off when it stops), 1 = as played
+ * (every rhythm step and riff note), 2 = clock only (no notes; the clock, Start and Stop still go out) */
+void eng_midi_mode(int mode);
+void eng_fx2(float rotary, float chorus2, float plate, float hall);
 /* 0..1: the sound as heard from outside the room (muffled, quieter) */
 void eng_muffle(float m);
 /* a little sound effect (BLIP_*) */

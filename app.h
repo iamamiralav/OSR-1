@@ -16,6 +16,16 @@
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SLOTS, OBJ_NOBJ };   /* OBJ_SLOTS: the 8 memories (SAVE + a white key) */
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u}
 
+/* v50: backup and restore over USB (fm1.toml backup = true; fm1-base tools/fm1_backup.py): the settings and the 8 songs, all or nothing */
+#define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_SLOTS}
+#define APP_BACKUP_MAGIC 0x504F4C42u             /* "BLOP", little-endian */
+#define APP_BACKUP_VERSION 1u
+#define APP_BACKUP_WHAT "replaces all songs"
+int app_backup_playing(void);
+void app_backup_flush(void);
+void app_backup_hold(int on);
+void app_backup_restored(void);
+
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void app_panic(void);

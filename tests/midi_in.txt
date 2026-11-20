@@ -79,7 +79,7 @@ wait 30
 expect blevel 50
 midi TRS B0 6E 7F
 wait 30
-expect dpat 39
+expect dpat 59
 # the usual numbers too: 74 brightness = cutoff, 93 chorus
 midi TRS B0 4A 40
 wait 30
@@ -239,7 +239,7 @@ wait 30
 expect bsound 0
 midi TRS B0 01 7F
 wait 30
-expect bsound 20
+expect bsound 29
 # HOME + LFO again: OFF, the controllers do nothing (notes still play)
 press HOME
 wait 30
@@ -659,23 +659,7 @@ wait 30
 turn K1 -8
 wait 30
 expect seqlen 0
-# ORDER BACKWARD: the last recorded first
-turn K3 1
-wait 30
-expect seqord 1
-tap PLAY
-wait 100
-expect seqchord 2
-wait 520
-expect seqchord 1
-wait 510
-expect seqchord 0
-tap PLAY
-wait 60
-# PING-PONG: 0 1 2 1 0 ...
-turn K3 1
-wait 30
-expect seqord 2
+# the loop plays forward: 0 1 2
 tap PLAY
 wait 100
 expect seqchord 0
@@ -683,47 +667,31 @@ wait 510
 expect seqchord 1
 wait 510
 expect seqchord 2
-wait 510
-expect seqchord 1
-wait 510
-expect seqchord 0
 tap PLAY
 wait 60
-# RANDOM: never the same chord twice in a row
-turn K3 1
-wait 30
-expect seqord 3
-tap PLAY
-wait 100
-expect seqplay 1
-wait 2000
-expect seqplay 1
-tap PLAY
-wait 60
-turn K3 -3
-wait 30
-expect seqord 0
-# TRANSPOSE +2: the loop's first chord (C) plays as D; the name's root follows
-turn K2 2
-wait 30
-expect seqtr 2
-tap PLAY
-wait 100
-expect seqchord 0
-expect chord 7
-tap PLAY
-wait 60
-# SOUND (K4) is the preset
-turn K4 1
+# SEQ page: K2 SOUND is the preset, K3 RHYTHM the ALGORITHM's, K4 STRUM
+turn K2 1
 wait 30
 expect sound 6
-turn K4 -1
+turn K2 -1
 wait 30
 expect sound 5
-# a song keeps TRANSPOSE and ORDER: store in song 11 (F5 = key 24), change them, load it back
 turn K3 2
 wait 30
-expect seqord 2
+expect rhythm 2
+turn K3 -2
+wait 30
+expect rhythm 0
+turn K4 1
+wait 30
+expect strum 3
+turn K4 -1
+wait 30
+expect strum 0
+# a song keeps the rhythm: store in song 11 (F5 = key 24), change it, load it back
+turn K3 2
+wait 30
+expect rhythm 2
 press SAVE
 wait 30
 key 24 down
@@ -732,12 +700,9 @@ key 24 up
 wait 30
 release SAVE
 wait 30
-turn K2 -5
-wait 30
 turn K3 -2
 wait 30
-expect seqtr -3
-expect seqord 0
+expect rhythm 0
 press SAVE
 wait 30
 key 24 down
@@ -746,16 +711,15 @@ key 24 up
 wait 30
 release SAVE
 wait 30
-expect seqtr 2
-expect seqord 2
+expect rhythm 2
 tap SEQ
 wait 30
-# the ANALOG family: the sound knob (SEQ K4) and CC 87 reach sounds 32..39
+# the ANALOG family: the sound knob (SEQ K2) and CC 87 reach sounds 32..39
 tap SEQ
 wait 30
-turn K4 1
+turn K2 1
 wait 30
-turn K4 1
+turn K2 1
 wait 30
 tap SEQ
 wait 30
@@ -828,7 +792,74 @@ wait 60
 tap HOME
 wait 30
 expect page 0
-# DRUMS 2: HOME + GLO opens it (and back); snare, clap, tom, cowbell on K1..K4 and CC 52..55; 20 patterns
+# MIDI OUT's mode (HOME + ENV): as played, then whole notes, and back
+tap HOME
+wait 30
+expect mout 0
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 1
+expect page 0
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 2
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 0
+# FX 2 (HOME + FX): rotary, chorus, plate, hall on K1..K4 and CC 56..59
+tap HOME
+wait 30
+expect page 0
+midi TRS B1 38 7F
+wait 30
+expect rot 100
+midi TRS B1 39 40
+wait 30
+expect ch2 50
+midi TRS B1 3A 20
+wait 30
+expect plate 25
+midi TRS B1 3B 7F
+wait 30
+expect hall 100
+press HOME
+wait 30
+tap FX
+wait 30
+release HOME
+wait 30
+expect page 10
+turn K1 -1
+wait 30
+expect rot 97
+press HOME
+wait 30
+tap FX
+wait 30
+release HOME
+wait 30
+expect page 1
+midi TRS B1 38 00
+midi TRS B1 39 00
+midi TRS B1 3A 00
+midi TRS B1 3B 00
+wait 30
+tap HOME
+wait 30
+expect page 0
+# DRUMS 2: HOME + GLO opens it (and back); pattern, sound (kit), tom, clap on K1..K4; CC 52 snare, 53 clap, 54 tom, 55 kit
 tap HOME
 wait 30
 expect page 0
@@ -840,9 +871,9 @@ release HOME
 wait 30
 expect page 9
 expect dsn 70
-turn K1 -1
+turn K3 -1
 wait 30
-expect drim 97
+expect dtm 57
 midi TRS B1 34 7F
 wait 30
 expect dsn 100
@@ -854,7 +885,7 @@ wait 30
 expect dtm 50
 midi TRS B1 37 7F
 wait 30
-expect dbl 100
+expect dkit 10
 press HOME
 wait 30
 tap GLO
@@ -870,7 +901,7 @@ wait 30
 expect dpat 0
 midi TRS B1 6E 7F
 wait 30
-expect dpat 39
+expect dpat 59
 # DENSITY (GROOVE page K3): even steps; the centre (50) is a detent and can always be found again
 midi TRS B1 68 44
 wait 30
@@ -932,10 +963,10 @@ wait 30
 expect bsound 0
 midi TRS B1 6A 7F
 wait 30
-expect bsound 20
+expect bsound 29
 midi TRS B1 6C 7F
 wait 30
-expect bmotif 28
+expect bmotif 44
 midi TRS B1 6C 00
 wait 30
 expect bmotif 0
@@ -948,19 +979,19 @@ expect page 4
 tap LFO
 wait 30
 expect page 0
-# the drum menu: the DRUMS page is PATTERN, KICK, SNARE, HI-HAT (K1..K4); DRUMS 2 is RIM, CLAP, TOM, COWBELL
+# the drum menu: the DRUMS page is KICK, SNARE, HI-HAT, RIM (K1..K4); DRUMS 2 is PATTERN, SOUND, TOM, CLAP
 midi TRS B1 0C 7F
 wait 30
 tap GLO
 wait 30
 expect page 6
-turn K3 -1
+turn K2 -1
 wait 30
 expect dsn 97
 midi TRS B1 70 7F
 wait 30
 expect dhat 100
-turn K4 -1
+turn K3 -1
 wait 30
 expect dhat 97
 tap GLO

@@ -4,7 +4,7 @@
 #pragma once
 
 /* 16 steps: X accent, x soft, o open hi-hat (hat row only), . rest. Drums stay discreet: minimal patterns. */
-#define NDRUM 40
+#define NDRUM 60
 static const char *const DRUM_NAME[NDRUM] = {"KICK ONLY", "HOUSE", "TECHNO", "MINIMAL", "2-STEP", "BREAK",
                                              "HALF-TIME", "ELECTRO", "DUB", "BOSSA",
                                              "BOOM BAP", "TRAP", "REGGAE", "DISCO", "FUNK", "808 BOUNCE",
@@ -12,7 +12,11 @@ static const char *const DRUM_NAME[NDRUM] = {"KICK ONLY", "HOUSE", "TECHNO", "MI
                                              "AFRO", "SON CLAVE", "SAMBA", "DRILL", "ELECTRO FUNK", "INDUSTRIAL",
                                              "LO-FI", "AMBIENT", "JAZZ", "TRANCE",
                                              "POST PUNK", "MECHANICAL", "TOM TRIBE", "TOM DRIVE", "MOTORIK",
-                                             "GOTH MACHINE", "SLOW TOMS", "COLD WAVE", "NEW WAVE", "DUB WAVE"};
+                                             "GOTH MACHINE", "SLOW TOMS", "COLD WAVE", "NEW WAVE", "DUB WAVE",
+                                             "REGGAETON", "DNB", "JUNGLE", "FOOTWORK", "DUBSTEP", "LAID BACK",
+                                             "CUMBIA", "AFROBEAT", "BOOGIE", "ELECTRO BREAK", "NEW JACK", "GABBER",
+                                             "PSY TRANCE", "TECHNO TOMS", "DEEP HOUSE", "AFRO HOUSE", "AMEN BREAK",
+                                             "SKA", "BALLAD", "MARCH"};
 /* k kick, h hi-hat (o: open), r rim, then the second page's voices: s snare, c clap, t tom (X: higher), b cowbell
  * (a missing row: that voice does not play) */
 static const struct { const char *k, *h, *r, *s, *c, *t, *b; } DRUM_DEF[NDRUM] = {
@@ -65,8 +69,59 @@ static const struct { const char *k, *h, *r, *s, *c, *t, *b; } DRUM_DEF[NDRUM] =
      "....x.....X.x..."},                                                                                  /* slow toms */
     {"X.......X...X...", "x...x...x...x...", "..x...x...x...x.", "................", "....X.......X..."},  /* cold wave */
     {"X...X...X...X...", "x.o.x.o.x.o.x.xo", "................", "....X.......X...", "....x.......x..."},  /* new wave */
-    {"X.......X.......", "..x...........x.", "................", "........X......."},                  /* dub wave */
+    {"X.......X.......", "..x...........x.", "................", "........X......."},                  /* dub wave */    {"X...X...X...X...", "x.x.x.x.x.x.x.x.", "................", "...X..X....X..X."},                  /* reggaeton: dembow */
+    {"X.........X.....", "x.x.x.x.x.x.x.x.", "................", "....X.......X..."},                  /* dnb */
+    {"X.........x.X...", "x.xxx.xxx.xxx.xx", "................", "....X..x.x..X.x."},                  /* jungle */
+    {"X..X..X...X..X..", "x.x.x.x.x.x.x.x.", "................", "................", "....X.......X.x."},  /* footwork */
+    {"X.........X.....", "x...x...x...x...", "................", "........X......."},                  /* dubstep */
+    {"X.....x...X.....", "x.x.x.x.x.x.x.x.", "................", "....X.......X..."},                  /* laid back */
+    {"X.....X.X.....X.", "x.x.x.x.x.x.x.x.", "................", "....x.......x...", "................",
+     "................", "x...x...x...x..."},                                                              /* cumbia */
+    {"X..X....X.X.....", "x.x.xxx.x.x.xxx.", "..x...x...x...x.", "....X..x....X..."},                  /* afrobeat */
+    {"X..X..X...X...X.", "x.x.x.x.x.x.x.xo", "................", "....X.......X...", "....x.......x..."},  /* boogie */
+    {"X.....X...X..X..", "x.x.x.x.x.x.x.x.", "................", "....X.......X..."},                  /* electro break */
+    {"X..x..X...X..x..", "x.xxx.xxx.xxx.xx", "................", "....X.......X..x"},                  /* new jack */
+    {"X.X.X.X.X.X.X.X.", "................", "................", "....X.......X..."},                  /* gabber */
+    {"X...X...X...X...", "..xx..xx..xx..xx", "................", "................", "....x.......x..."},  /* psy trance */
+    {"X...X...X...X...", "..x...x...x...x.", "................", "................", "....X.......X...",
+     "......x.......x."},                                                                                  /* techno toms */
+    {"X...X...X...X...", "..x...x...x...x.", "....x.......x...", "................", "................"},  /* deep house */
+    {"X...X...X...X...", "..x...x...x...x.", "................", "................", "....x.......x...",
+     "..x...x..x..x..."},                                                                                  /* afro house */
+    {"X.X.......XX....", "x.x.x.x.x.x.x.x.", "................", "....X..x.x..X..x"},                  /* amen break */
+    {"X...X...X...X...", "..X...X...X...X.", "................", "....x.......x..."},                  /* ska */
+    {"X.......X.......", "x.......x.......", "....x.......x..."},                                       /* ballad */
+    {"X.......X.......", "................", "................", "X.x.X.x.X.x.X.x."},                  /* march */
 };
+
+/* the alternative kits of DRUMS 2's KIT knob (and the new patterns' own): kick (base Hz, sweep Hz, pitch drop s, body s,
+ * drive), hi-hat (tone, closed s, open s), rim (Hz, Hz, decay s, click), snare (Hz, noise, decay s), clap tail s, tom (Hz,
+ * decay s), cowbell decay s. Tuned by hand on this engine's voices; the names say the style they aim at. */
+#define KIT_808 {46.0f, 60.0f, 0.040f, 0.450f, 1.2f, 0.85f, 0.010f, 0.05f, 1000.0f, 1500.0f, 0.025f, 1.00f, \
+                 185.0f, 0.75f, 0.14f, 0.20f, 110.0f, 0.35f, 0.22f}
+#define KIT_909 {52.0f, 130.0f, 0.014f, 0.140f, 2.2f, 0.90f, 0.010f, 0.08f, 1900.0f, 900.0f, 0.006f, 0.30f, \
+                 200.0f, 0.80f, 0.15f, 0.17f, 130.0f, 0.25f, 0.20f}
+#define KIT_ACOUSTIC {60.0f, 70.0f, 0.020f, 0.090f, 1.2f, 0.60f, 0.014f, 0.10f, 1500.0f, 520.0f, 0.020f, 0.30f, \
+                      190.0f, 0.70f, 0.17f, 0.15f, 100.0f, 0.30f, 0.22f}
+#define KIT_LOFI {55.0f, 90.0f, 0.022f, 0.090f, 1.1f, 0.35f, 0.016f, 0.07f, 1700.0f, 500.0f, 0.010f, 0.25f, \
+                  170.0f, 0.40f, 0.20f, 0.15f, 110.0f, 0.28f, 0.22f}
+#define KIT_INDUSTRIAL {50.0f, 140.0f, 0.012f, 0.090f, 3.0f, 0.80f, 0.012f, 0.06f, 1900.0f, 900.0f, 0.006f, 0.30f, \
+                        200.0f, 0.85f, 0.10f, 0.15f, 130.0f, 0.18f, 0.18f}
+#define KIT_GATED {52.0f, 110.0f, 0.018f, 0.140f, 1.8f, 0.75f, 0.010f, 0.06f, 1200.0f, 700.0f, 0.030f, 0.90f, \
+                   200.0f, 0.90f, 0.10f, 0.14f, 90.0f, 0.22f, 0.20f}
+#define KIT_TIGHT {60.0f, 70.0f, 0.015f, 0.035f, 1.3f, 0.90f, 0.008f, 0.07f, 2400.0f, 1200.0f, 0.005f, 0.15f, \
+                   220.0f, 0.70f, 0.08f, 0.10f, 140.0f, 0.15f, 0.15f}
+#define KIT_SOFT {50.0f, 70.0f, 0.030f, 0.200f, 1.1f, 0.30f, 0.025f, 0.15f, 1700.0f, 500.0f, 0.010f, 0.25f, \
+                  190.0f, 0.60f, 0.15f, 0.15f, 90.0f, 0.45f, 0.30f}
+#define KIT_TRIBAL {56.0f, 100.0f, 0.020f, 0.100f, 1.5f, 0.40f, 0.014f, 0.08f, 1500.0f, 520.0f, 0.018f, 0.30f, \
+                    190.0f, 0.60f, 0.14f, 0.15f, 85.0f, 0.34f, 0.20f}
+#define KIT_BIGROOM {48.0f, 100.0f, 0.025f, 0.250f, 1.6f, 0.60f, 0.015f, 0.12f, 1500.0f, 520.0f, 0.020f, 0.30f, \
+                     180.0f, 0.70f, 0.22f, 0.22f, 95.0f, 0.40f, 0.26f}
+#define NKIT 11
+static const char *const KIT_NAME[NKIT] = {"PATTERN'S OWN", "808", "909", "ACOUSTIC", "LO-FI", "INDUSTRIAL", "GATED 80S",
+                                           "TIGHT", "SOFT", "TRIBAL", "BIG ROOM"};
+static const kit_t DRUM_KIT_ALT[NKIT - 1] = {KIT_808, KIT_909, KIT_ACOUSTIC, KIT_LOFI, KIT_INDUSTRIAL, KIT_GATED,
+                                             KIT_TIGHT, KIT_SOFT, KIT_TRIBAL, KIT_BIGROOM};
 
 /* each pattern's kit: kick (base Hz, sweep Hz, pitch drop s, body s, drive), hi-hat (tone, closed s, open s),
  * rim (Hz, Hz, decay s, click/noise) */
@@ -142,18 +197,43 @@ static const kit_t DRUM_KIT[NDRUM] = {
      195.0f, 0.65f, 0.14f, 0.15f, 110.0f, 0.28f, 0.22f},                                             /* new wave */
     {50.0f, 80.0f, 0.030f, 0.200f, 1.3f, 0.45f, 0.014f, 0.10f, 1700.0f, 500.0f, 0.010f, 0.25f,
      190.0f, 0.70f, 0.25f, 0.18f, 100.0f, 0.30f, 0.22f},                                             /* dub wave: sparse, long */
+    KIT_909,   /* reggaeton */
+    KIT_TIGHT,   /* dnb */
+    KIT_ACOUSTIC,   /* jungle */
+    KIT_808,   /* footwork */
+    KIT_BIGROOM,   /* dubstep */
+    KIT_LOFI,   /* laid back */
+    KIT_TRIBAL,   /* cumbia */
+    KIT_TRIBAL,   /* afrobeat */
+    KIT_909,   /* boogie */
+    KIT_808,   /* electro break */
+    KIT_GATED,   /* new jack */
+    KIT_INDUSTRIAL,   /* gabber */
+    KIT_909,   /* psy trance */
+    KIT_INDUSTRIAL,   /* techno toms */
+    KIT_TIGHT,   /* deep house */
+    KIT_TRIBAL,   /* afro house */
+    KIT_ACOUSTIC,   /* amen break */
+    KIT_ACOUSTIC,   /* ska */
+    KIT_SOFT,   /* ballad */
+    KIT_ACOUSTIC,   /* march */
 };
 
 static const char *const BASS_NAME[NBASS_SOUND] = {"OFF", "SUB", "ROUND", "ACID", "REESE", "PLUCK", "FM",
                                                    "MOOG", "FUNK", "JUNO SUB", "808 SUB", "HOUSE PLUCK", "ACID SQUARE",
                                                    "ACID 24", "DX BASS", "FM TECHNO", "REESE DEEP", "WOBBLE",
-                                                   "HOOK BASS", "PICKED", "DARK PULSE"};
+                                                   "HOOK BASS", "PICKED", "DARK PULSE",
+                                                   "ORGAN BASS", "UPRIGHT", "SUPER SAW BASS", "CLAV BASS",
+                                                   "ELECTRO BASS", "GROWL", "DEEP SUB", "ARP BASS", "FM SLAP"};
 static const char *const MOTIF_NAME[NMOTIF] = {"FOLLOW", "HOLD", "OFFBEAT", "OCTAVES", "HALVES", "GALLOP",
                                                "SYNCOPE", "ROLLING",
                                                "DISCO", "PULSE 8THS", "HOUSE OFFBEAT", "TECHNO ROLL", "REGGAE", "DUB",
                                                "FUNK", "SLAP", "WALKING", "ACID A", "ACID B", "TRANCE", "808 TRAP",
                                                "SYNTHWAVE", "BOSSA", "DNB",
-                                               "POST PUNK", "HOOK A", "HOOK B", "LEGATO 8THS", "GOTH RUN"};
+                                               "POST PUNK", "HOOK A", "HOOK B", "LEGATO 8THS", "GOTH RUN",
+                                               "MOTOWN", "BLUES WALK", "SKA WALK", "DEMBOW", "HALF STEP", "GARAGE",
+                                               "AFROBEAT", "ARP UP", "PEDAL", "BOOM BAP", "ROOTS", "TUMBAO",
+                                               "BOSSA 2", "ELECTRO", "STADIUM", "SYNC 16"};
 
 #define NCREATURE 8
 static const char *const CREATURE_NAME[NCREATURE] = {"PUFFER", "SUNFISH", "JELLY", "STARFISH", "OCTOPUS", "SEAHORSE",

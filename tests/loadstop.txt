@@ -1,0 +1,75 @@
+# loading a song must not start (or keep) anything playing: the song is ready, PLAY or a key starts it
+wait 600
+turn ALGO 5
+wait 30
+tap REC
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 200
+key 9 down
+wait 30
+key 9 up
+wait 200
+tap REC
+wait 60
+press SAVE
+wait 40
+key 14 down
+wait 1800
+key 14 up
+wait 100
+release SAVE
+wait 300
+expect song 5
+# (1) from silence: the saved song loads and nothing plays
+tap PLAY
+wait 100
+tap PLAY
+wait 300
+expect active 0
+expect seqplay 0
+press SAVE
+wait 40
+key 14 down
+wait 150
+key 14 up
+wait 100
+release SAVE
+wait 400
+expect active 0
+expect seqplay 0
+# (2) a loop is playing: loading a song stops it
+tap PLAY
+wait 300
+expect seqplay 1
+press SAVE
+wait 40
+key 14 down
+wait 150
+key 14 up
+wait 100
+release SAVE
+wait 400
+expect seqplay 0
+expect active 0
+# (3) a chord rings with a rhythm: loading stops that too
+key 9 down
+wait 30
+key 9 up
+wait 300
+expect active 1
+press SAVE
+wait 40
+key 14 down
+wait 150
+key 14 up
+wait 100
+release SAVE
+wait 400
+expect active 0
+# (4) the song's loop is still there: PLAY starts it
+tap PLAY
+wait 300
+expect seqplay 1

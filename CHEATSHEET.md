@@ -14,23 +14,23 @@
 
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
-| **HOME** | MAIN (synth) | Sound (same as PRESET) | Cutoff | Glide | Length (chord note length) |
-| **HOME + ENV** | GROOVE 2 | Strum (0 = all notes together) | free | free | free |
+| **HOME** | MAIN (synth) | Sound (same as PRESET) | Cutoff | Glide (also between a loop's chords) | Length (chord note length) |
 | **FX** (synth only) | FX | TAPE ECHO (synced, more = more repeats) | PHASER | JUNO (I → II → I+II) | CLOUD (hall, 3–10 s) |
 | **SCL** | CHORDS | Key | Voicing | Richness | **Scale** (GRID, MAJOR, MINOR, DORIAN, MIXOLYDIAN, HARM MINOR, LYDIAN, LOCRIAN) |
 | **ENV** | GROOVE | BPM | Swing | Density (0 = centre, as written; below 0 drops hits at random; above adds ghost hits; stops on 0, says "CENTRED") | Sidechain on/off |
-| **LFO** | BASS | Sound (21: HOOK BASS, PICKED, DARK PULSE and SUB, ROUND, ACID, REESE, PLUCK, FM, MOOG, FUNK, JUNO SUB, 808 SUB, HOUSE PLUCK, ACID SQUARE, ACID 24, DX BASS, FM TECHNO, REESE DEEP, WOBBLE) | Level | Riff (29 patterns, incl. 5 post-punk: POST PUNK, HOOK A, HOOK B, LEGATO 8THS, GOTH RUN; 16 by style: DISCO, HOUSE OFFBEAT, TECHNO ROLL, REGGAE, DUB, FUNK, SLAP, WALKING, ACID A/B, TRANCE, 808 TRAP, SYNTHWAVE, BOSSA, DNB) | Filter |
-| **GLO** | DRUMS | Pattern (40) | Kick | **Snare** | Hi-hat |
-| **HOME + GLO** | DRUMS 2 | Rim | Clap | Tom | Cowbell |
+| **LFO** | BASS | Sound (30: ORGAN BASS, UPRIGHT, SUPER SAW BASS, CLAV BASS, ELECTRO BASS, GROWL, DEEP SUB, ARP BASS, FM SLAP, HOOK BASS, PICKED, DARK PULSE and SUB, ROUND, ACID, REESE, PLUCK, FM, MOOG, FUNK, JUNO SUB, 808 SUB, HOUSE PLUCK, ACID SQUARE, ACID 24, DX BASS, FM TECHNO, REESE DEEP, WOBBLE) | Level | Riff (45 patterns, incl. 16 new: MOTOWN, BLUES WALK, SKA WALK, DEMBOW, HALF STEP, GARAGE, AFROBEAT, ARP UP, PEDAL, BOOM BAP, ROOTS, TUMBAO, BOSSA 2, ELECTRO, STADIUM, SYNC 16; and 5 post-punk: POST PUNK, HOOK A, HOOK B, LEGATO 8THS, GOTH RUN; 16 by style: DISCO, HOUSE OFFBEAT, TECHNO ROLL, REGGAE, DUB, FUNK, SLAP, WALKING, ACID A/B, TRANCE, 808 TRAP, SYNTHWAVE, BOSSA, DNB) | Filter |
+| **GLO** | DRUMS | Kick | Snare | Hi-hat | Rim |
+| **HOME + FX** | FX 2 | **Rotary** (speed rises with the knob) | **Chorus** (slow ensemble chorus) | **Plate** (bright reverb) | **Hall** (medium hall) |
+| **HOME + GLO** | DRUMS 2 | Pattern (60) | Sound = kit (PATTERN'S OWN, 808, 909, ACOUSTIC, LO-FI, INDUSTRIAL, GATED 80S, TIGHT, SOFT, TRIBAL, BIG ROOM) | Tom | Clap |
 | **EDIT** | DECOR | Creature | Eyes | Backdrop | Extra |
-| **SEQ** | SEQ (looper) | Length (1 beat … 4 bars) | Transpose (±12 st) | Order (forward, backward, ping-pong, random) | Sound (preset) |
+| **SEQ** | SEQ (looper) | Length (1 beat … 4 bars) | Sound (synth preset) | Rhythm (the synth pattern, as ALGORITHM) | Strum |
 | **ARP** | MIXER | SYNTH (chords) | BASS | DRUMS (master of all drum voices) | MASTER |
 
 ## FM-1: buttons and shortcuts
 
 | Press | What it does |
 | --- | --- |
-| **27 keys** | Chords (GRID: the grid's chords; a scale: the key is the root) |
+| **27 keys** | Chords (GRID: the grid's chords; a scale: the white keys are the scale's seven chords on the song KEY, e.g. F# minor 7th: F#m7 G#m7b5 Amaj7 Bm7 C#m7 Dmaj7 E7; the black keys the five notes outside it) |
 | **OCT− / OCT+** | Octave −2 … +2 (lit / blinking) |
 | **HOME** (short) | Back to the MAIN page |
 | **HOME** (hold) | Help screen |
@@ -39,14 +39,15 @@
 | **PLAY** | Play / stop the loop (green while playing). No loop: stop / bring back the chord |
 | **HOME + SEQ / PLAY / ARP / SAVE** | A pirouette / the picture only / feed the creature / the lamp |
 | **Hold FX + SCL**, then **ARP / SEQ / PLAY / REC** | The creature tricks on their own buttons: lamp / pirouette / picture only / feed |
-| **HOME + OCT+** | CPU meter: load, peak since last time, dropouts (XRUNS) |
+| **HOME + OCT-** | SUS for the next chord: SUS2 → SUS4 → off (one-shot; recorded in loops and songs) |
+| **HOME + OCT+** | CPU meter as a banner for 6 s: load, peak since last time, dropouts (XRUNS) |
 | **HOME + SCL** | Scale on/off: GRID ↔ your last scale |
 | **HOME + LFO** | MIDI MAP: STANDARD → KEYSTEP 37 → OFF |
-| **HOME + ENV** | GROOVE 2 page (again = back to GROOVE) |
 | **HOME + EDIT** | MIDI channel: ALL → 1 → … → 16 |
-| **HOME + REC** (hold 3 s) | Reset to the defaults (countdown; let go = cancel) |
+| **HOME + ENV** | MIDI OUT mode (USB), each press the next: **WHOLE NOTES** (the default: the chord and the bass root held and together) → AS PLAYED (every step, strum included) → **CLOCK ONLY** (no notes, only tempo, Start and Stop) |
+| **HOME + REC** (hold 3 s) | Reset to the first-start settings (countdown; let go = cancel) |
 | **SAVE + hold a white key** (C4–G5, 1.5 s) | Store the setup and its loop in song 1–12 |
-| **SAVE + tap a white key** (C4–G5) | Load song 1–12 (then PLAY for its loop) |
+| **SAVE + tap a white key** (C4–G5) | Load song 1–12: it stops what plays and starts nothing; PLAY starts its loop, a key plays a chord |
 
 Settings save themselves 4 s after the last change, when no chord is playing.
 
@@ -54,12 +55,12 @@ Settings save themselves 4 s after the last change, when no chord is playing.
 
 | KeyStep | Blop |
 | --- | --- |
-| **Keys** | Chords, one octave higher than the FM-1's keys (optional my_setup.h). Light presses work; CHORD mode: the lowest note counts |
+| **Keys** | Chords, one octave higher than the FM-1's keys (my_setup.h). Light presses work; CHORD mode: the lowest note counts |
 | KeyStep **OCT− / OCT+** | One octave lower / higher (below C3 / above C6) |
 | **TYPE** knob (CC 74) | Cutoff |
 | **NOTE** knob (CC 71) | Kick (switches the drums on if they are off) |
 | **VEL** knob (CC 76) | Hi-hat |
-| **4th** knob (CC 77) | Rim (DRUMS 2 K1) |
+| **4th** knob (CC 77) | Rim (DRUMS K4) |
 | **Mod strip** (CC 1) | Bass sound (OFF, SUB, ROUND, ACID, REESE, PLUCK, FM) |
 | RATE, DIV | Nothing (they send no MIDI) |
 
@@ -71,13 +72,14 @@ Settings save themselves 4 s after the last change, when no chord is playing.
 | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
 | MAIN | 87 Sound | 20 Cutoff | 21 Glide | 22 Length |
-| GROOVE 2 | 23 Strum | | | |
+| SEQ | 119.. see CC 15 | 87 Sound | 86 Rhythm | 23 Strum |
 | FX | 24 Delay | 25 Tremolo | 26 Chorus | 27 Reverb |
 | CHORDS | 28 Key | 29 Voicing | 30 Richness | 31 Scale |
 | GROOVE | 102 BPM | 103 Swing | 104 Density | 105 Sidechain |
 | BASS | 106 Sound | 107 Level | 108 Riff | 109 Filter |
-| DRUMS | 110 Pattern | 111 Kick | 52 Snare | 112 Hi-hat |
-| DRUMS 2 | 113 Rim | 53 Clap | 54 Tom | 55 Cowbell |
+| FX 2 | 56 Rotary | 57 Chorus | 58 Plate | 59 Hall |
+| DRUMS | 111 Kick | 52 Snare | 112 Hi-hat | 113 Rim |
+| DRUMS 2 | 110 Pattern | 55 Sound (kit) | 54 Tom | 53 Clap |
 | DECOR | 114 Creature | 115 Eyes | 116 Backdrop | 117 Extra |
 
 | Other | CC |
@@ -89,7 +91,7 @@ Settings save themselves 4 s after the last change, when no chord is playing.
 | Octave | 90 |
 | Strum | 118 |
 | Synth level / Drums level / Master (mixer) | 119 / 12 / 7 |
-| Snare (DRUMS) / Clap / Tom / Cowbell (DRUMS 2) | 52 / 53 / 54 / 55 |
+| Snare (DRUMS) / Clap / Tom / Kit (DRUMS 2) | 52 / 53 / 54 / 55 |
 | Cutoff / Reverb / Chorus (usual numbers) | 74 / 91 / 93 |
 | All Notes Off | 123 or 120 |
 
@@ -97,11 +99,15 @@ Settings save themselves 4 s after the last change, when no chord is playing.
 
 ## MIDI in general
 
-- **MIDI IN jack (1/8"):** notes, CCs, clock. Channel: ALL or the one chosen (HOME + ENV).
+- **MIDI IN jack (1/8"):** notes, CCs, clock. Channel: ALL or the one chosen (HOME + EDIT).
 - **USB in:** clock only (Ableton's tempo leads: GROOVE shows "SYNC"). USB notes are ignored on purpose.
-- **USB out:** the 4 chord notes and the bass, channel 1 (to record in Ableton). Drums are not sent.
+- **USB out:** the 4 chord notes and the bass, channel 1 (to record in Ableton), **and MIDI clock** (24 per quarter note, Start and Stop) while the rhythm or loop runs. Drums are not sent.
 - **MIDI clock** from the jack or USB: Blop follows its tempo and beats; when it stops, Blop keeps the last tempo.
 
-## Defaults
+## My defaults (my_setup.h)
 
-MIDI MAP = STANDARD, scale = GRID, key = C. An optional `my_setup.h` sets your own (MIDI map, scale, key, the jack's octave).
+MIDI MAP = KEYSTEP 37 · Scale = GRID · Key = C · KeyStep notes +1 octave.
+
+## Backup (Blop v50 and later)
+
+The settings and the songs can be saved to a file over USB and put back: `python3 fm1-base/tools/fm1_backup.py backup FILE --magic BLOP`, `... restore FILE --magic BLOP` (the FM-1 must be stopped; it asks RESTORE FROM USB? on its screen: SEL yes, HOME no). A restore replaces all songs and settings.

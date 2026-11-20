@@ -30,7 +30,8 @@ Une seule fonction par commande, sans touche shift.
 | ARP / SEQ / PLAY / REC | La lampe / une pirouette / l'image seule, sans infos / nourrir |
 | OCT- / OCT+ | Octave |
 | HOME + REC (tenir 3 s) | Retour aux réglages du premier démarrage (compte à rebours ; lâcher avant = rien) |
-| HOME + SCL | SCALE : GRID (les grilles) ↔ la dernière gamme (la touche jouée est la fondamentale) |
+| HOME + SCL | SCALE : GRID (les grilles) ↔ la dernière gamme (les 7 touches blanches = les 7 accords de la gamme sur la tonalité) |
+| HOME + OCT- | SUS : sus2, sus4, rien, pour l'accord suivant |
 | HOME + LFO | MIDI MAP : STANDARD, OFF (les potards d'un clavier MIDI) |
 | HOME + ENV | Canal MIDI : ALL, 1 à 16 |
 
@@ -49,6 +50,8 @@ Les réglages se sauvent tout seuls 4 secondes après le dernier changement, qua
 Un clavier MIDI branché sur l'entrée MIDI IN (jack 3,5 mm) joue les accords comme les touches du FM-1, dans ses
 vraies octaves, et ses potards (CC) changent les réglages. Tout est expliqué en anglais dans [MIDI.md](MIDI.md) ;
 la liste de toutes les commandes : [CHEATSHEET.md](CHEATSHEET.md).
+
+Newer additions (v34 to v50: scales that play the key's own chords, SUS, MIDI clock out, a silent song load, backup and restore over USB) are listed in [CHANGES.md](CHANGES.md) and [VERSIONS.md](VERSIONS.md).
 
 A MIDI keyboard on the 1/8" MIDI IN jack plays the chords like the FM-1's keys, and its knobs (CC) change the
 settings: see [MIDI.md](MIDI.md) (English). Every control on one page: [CHEATSHEET.md](CHEATSHEET.md).

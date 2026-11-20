@@ -9,6 +9,7 @@ vendored = ["fm1-base/", "prototype/"]   # fm1-base is a submodule inside the ap
 words = "words.tsv"
 font_full = ["L"]               # lower case in the big font: chord names (Am7, Cmaj9, sus4)
 ble = false
+backup = true                   # v50: the songs and settings backed up and restored over USB (tools/fm1_backup.py)
 tagline = "by Obsimo"
 repo = "https://github.com/OSR-Experiment/OSR-1"
 licence = "GPL-3.0-only"

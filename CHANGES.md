@@ -1,5 +1,19 @@
 # What changed since Blop 1.1.0
 
+## Later additions (v34 to v50)
+
+The full version-by-version log is in [VERSIONS.md](VERSIONS.md).
+
+- **MIDI out over USB:** notes as whole chords (default), as played, or **CLOCK ONLY** (HOME + ENV); **MIDI clock out** (24 per quarter, Start and Stop) so another FM-1 or a drum machine follows the tempo.
+- **Scales play the key's own chords:** with a SCALE selected, the seven white keys are the scale's chords on the song KEY (F# minor 7th: F#m7 G#m7b5 Amaj7 Bm7 C#m7 Dmaj7 E7). Changing the KEY moves them. Before, the keys were the natural notes and only the chord type followed the key.
+- **SUS:** HOME + OCT- arms SUS2, then SUS4, for the next chord (one-shot); recorded in loops and songs.
+- **A loop that wraps into the same chord** (F#m | Dmaj7 | B7sus2 | F#m) now hits at the start of that bar, so the last bar is heard.
+- **Chord changes** fade in 12 ms (was 4 ms): no more pop at a chord change.
+- **A loaded song starts nothing** and stops what was playing: PLAY or a key starts it.
+- **CPU meter** (HOME + OCT+) shows a big banner for 6 s.
+- **Backup and restore** of the settings and the 8 songs over USB (`tools/fm1_backup.py`).
+- Tests: `tests/scale.txt`, `tests/sus.txt`, `tests/loadstop.txt` join `basic.txt` and `midi_in.txt` in `tools/build_mac.sh`.
+
 ## Later additions (v10 to v33)
 
 Every control is in [CHEATSHEET.md](CHEATSHEET.md), a visual map is in [BLOP-MAP.html](BLOP-MAP.html), and the sounds, drums and

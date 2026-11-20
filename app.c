@@ -55,8 +55,16 @@ typedef struct {
     uint8_t midich;                             /* MIDI in's channel: 0 all, 1..16 one */
     uint8_t synth, master;                      /* MIXER (ARP): the chords' level, the output's (0..100) */
     uint8_t dsn, dcl, dtm, dbl;                 /* DRUMS 2 (HOME + GLO): snare, clap, tom, cowbell (0..100) */
+    uint8_t dkit;                               /* DRUMS 2: the drum kit (KIT_NAME; 0 = the pattern's own) */
+    uint8_t rot, ch2, plate, hall;              /* FX 2 (HOME + FX): rotary, chorus, plate, hall (0..100). Settings from before
+                                                 * (SET_V3_SIZE, 48 bytes) have these at 0 */
+    uint8_t mout;                               /* MIDI OUT (HOME + ENV): 0 whole notes (the default), 1 as played (each rhythm step, the strum), 2 clock only. In the
+                                                 * struct's last padding byte (the size stays 52); old saves hold 0 there */
 } settings_t;
+    /* (inside the struct above, after dkit) */
+typedef char assert_size_52[(sizeof(settings_t) == 52) ? 1 : -1];
 typedef char assert_dsn_at_42[(__builtin_offsetof(settings_t, dsn) == 42) ? 1 : -1];
+#define SET_V3_SIZE 48u                         /* settings saved from v25 to v35: the drum kit, no FX 2 */
 #define SET_V2_SIZE 44u                         /* settings saved from v18 to v24: the mixer, no second drum page */
 static settings_t set;
 static uint8_t save_used;                 /* SAVE was used with a key or HOME: no bowl on its release */
@@ -85,7 +93,7 @@ static uint32_t cpu_peak;                 /* the audio load's peak since HOME + 
 #endif
 enum { MAP_STANDARD, MAP_KEYSTEP, MAP_OFF, NMAP };
 static const char *const MAP_NAME[NMAP] = {"STANDARD", "KEYSTEP 37", "OFF (NOTES ONLY)"};
-static uint8_t set_dirty;
+static uint8_t set_dirty, backup_hold;        /* backup_hold: a backup streams, nothing is saved meanwhile (v50) */
 static uint32_t dirty_at;             /* when the settings last changed (auto-save)*/
 
 static void drums2_defaults(settings_t *t) { t->dsn = 70; t->dcl = 60; t->dtm = 60; t->dbl = 50; }
@@ -132,6 +140,19 @@ static const char SCALE_Q[NSCALE - 1][12] = {
     {'d', 'M', 'm', 'm', 'M', 'm', 'M', 'm', 'M', 'm', 'm', 'd'},   /* locrian: i(dim) II iii iv V VI vii */
 };
 static const uint8_t WHITE_IDX[8] = {0, 2, 4, 5, 7, 9, 11, 12}, BLACK_IDX[5] = {1, 3, 6, 8, 10};
+/* the scales' seven notes above the key, and the quality of the chord stacked in thirds on each (v45: the white keys are the key's
+ * seven chords, key 1 on the key's own note; the black keys the five notes outside the scale, SCALE_Q's borrowed chords) */
+static const uint8_t SCALE_IV[NSCALE - 1][7] = {
+    {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 10},
+    {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 6, 7, 9, 11}, {0, 1, 3, 5, 6, 8, 10}};
+static char scale_q(int sc, int i)
+{
+    const uint8_t *s = SCALE_IV[sc];
+    int r = s[i], t = (s[(i + 2) % 7] - r + 12) % 12, f = (s[(i + 4) % 7] - r + 12) % 12, v = (s[(i + 6) % 7] - r + 12) % 12;
+    if (t == 4) return f == 8 ? 'a' : v == 10 ? 'V' : 'M';
+    if (t == 3) return f == 6 ? (v == 9 ? 'o' : 'd') : (v == 11 ? 'n' : 'm');
+    return 'M';
+}
 
 static int parse_chords(const char *s, chord_def_t *out, int max)
 {
@@ -158,6 +179,8 @@ static int quality_ivs(char q, int rich, int8_t *iv)
     static const int8_t s4[4][6] = {{0,5,7}, {0,5,7,10}, {0,5,7,10,14}, {0,5,7,10,14,21}};
     static const int8_t s2[4][6] = {{0,2,7}, {0,2,7,10}, {0,2,7,10}, {0,2,7,10,21}};
     static const int8_t a[4][6] = {{0,4,8}, {0,4,8,11}, {0,4,8,11,14}, {0,4,8,11,14}};
+    static const int8_t NQ[4][6] = {{0,3,7}, {0,3,7,11}, {0,3,7,11,14}, {0,3,7,11,14,17}};   /* minor-major 7th (harmonic minor's i) */
+    static const int8_t OQ[4][6] = {{0,3,6}, {0,3,6,9}, {0,3,6,9,14}, {0,3,6,9,14,17}};        /* diminished 7th (harmonic minor's vii) */
     static const uint8_t NM[4] = {3, 4, 5, 6}, ND[4] = {4, 4, 5, 6}, NS2[4] = {3, 4, 4, 5}, NA[4] = {3, 4, 5, 5};
     const int8_t *src;
     int n, i;
@@ -170,28 +193,57 @@ static int quality_ivs(char q, int rich, int8_t *iv)
     case 's': src = s4[rich]; n = NM[rich]; break;
     case 'S': src = s2[rich]; n = NS2[rich]; break;
     case 'a': src = a[rich]; n = NA[rich]; break;
+    case 'n': src = NQ[rich]; n = NM[rich]; break;
+    case 'o': src = OQ[rich]; n = NM[rich]; break;
     default: src = M[rich]; n = NM[rich]; break;
     }
     for (i = 0; i < n; i++) iv[i] = src[i];
     return n;
 }
 
+/* SUS (v48): HOME + OCT- arms SUS2, again SUS4, again off, for the NEXT chord played (one-shot); the chord is then the key's chord with
+ * its third replaced by the 2nd (or the 4th): B7sus2 on the iv of F# minor. sus_arm: armed; cur_sus: the chord sounding;
+ * sus_now: what build_chord applies (set by the caller for the chord it builds); a recorded chord keeps its flag */
+static uint8_t sus_arm, cur_sus, sus_now;
 typedef struct { int root; int8_t iv[6]; int n; int bass_off; int oct; int shift; } chord_t;
+static int quality_ivs(char q, int rich, int8_t *iv);
+static void apply_sus(chord_t *c)
+{
+    int maj7 = 0, i;
+    for (i = 0; i < c->n; i++) if (c->iv[i] % 12 == 11) maj7 = 1;
+    c->n = quality_ivs(sus_now == 1 ? 'S' : 's', set.rich, c->iv);
+    if (maj7) for (i = 0; i < c->n; i++) if (c->iv[i] == 10) c->iv[i] = 11;   /* a major 7th stays one (Dmaj7sus2) */
+}
 
 #define KEY_C4 7                         /* key index of C4 (key 0 is F3) */
+
 static int key_shift;                    /* semitones a MIDI note lies beyond the panel's keys (0: the panel) */
 static chord_t build_chord(int key)
 {
     chord_t c;
     const chord_def_t *d;
     int rel = key - KEY_C4, pos = ((rel % 12) + 12) % 12, oct = rel < 0 ? -1 : rel / 12, i;
-    if (set.root) {                      /* the root is the key's note (key 0 is F); the chord, the scale's */
-        int pc = (key % 12 + 12 + 5) % 12;
-        c.root = pc;
-        c.n = quality_ivs(SCALE_Q[set.root - 1][(pc - set.key + 12) % 12], set.rich, c.iv);
+    if (set.root) {                      /* v45: the white keys are the scale's seven chords on the song key, the black keys the other five */
+        int sc = set.root - 1, deg = -1, semi = 0, j;
+        for (i = 0; i < 7; i++) if (WHITE_IDX[i] == pos) deg = i;
+        if (deg >= 0) {
+            semi = SCALE_IV[sc][deg];
+            c.n = quality_ivs(scale_q(sc, deg), set.rich, c.iv);
+        } else {
+            int out[5], no = 0;                                  /* the semitones outside the scale, in order */
+            for (j = 1; j < 12; j++) {
+                int in = 0;
+                for (i = 0; i < 7; i++) if (SCALE_IV[sc][i] == j) in = 1;
+                if (!in && no < 5) out[no++] = j;
+            }
+            for (i = 0; i < 5; i++) if (BLACK_IDX[i] == pos) semi = out[i];
+            c.n = quality_ivs(SCALE_Q[sc][semi], set.rich, c.iv);
+        }
+        c.root = (set.key + semi) % 12;
         c.bass_off = 0;
         c.oct = oct;
         c.shift = clamp(set.octave * 12 + key_shift, -24, 24);
+        if (sus_now) apply_sus(&c);
         return c;
     }
     d = &grid_w[set.grid][0];
@@ -205,6 +257,7 @@ static chord_t build_chord(int key)
     c.bass_off = 0;
     c.oct = oct;
     c.shift = clamp(set.octave * 12 + key_shift, -24, 24);
+    if (sus_now) apply_sus(&c);
     return c;
 }
 
@@ -391,6 +444,7 @@ void app_tick(void)
 static void send_params(void)
 {
     eng_params(ck_bpm > 0.0f ? ck_bpm : (float)set.bpm, cutoff_hz(), reso_q(), set.side ? 0.75f : 0.0f, set.drums > 0);
+    eng_glide(glide_s());                 /* the loop's chord changes glide too */
 }
 
 static void clock_follow(uint32_t now)
@@ -427,6 +481,8 @@ static void send_mix(void) { eng_mix((float)set.synth * 0.01f, (float)set.master
 static void send_fx(void)
 {
     eng_fx((float)set.reverb * 0.01f, (float)set.delay * 0.01f, (float)set.trem * 0.01f, (float)set.chorus * 0.01f);
+    eng_midi_mode(set.mout);
+    eng_fx2((float)set.rot * 0.01f, (float)set.ch2 * 0.01f, (float)set.plate * 0.01f, (float)set.hall * 0.01f);
 }
 static void send_groove(void)
 {
@@ -449,7 +505,7 @@ static void send_drums(void)
         d.t[i] = drum_row(DRUM_DEF[set.dpat].t, i);
         d.b[i] = drum_row(DRUM_DEF[set.dpat].b, i);
     }
-    d.kit = DRUM_KIT[set.dpat];
+    d.kit = set.dkit && set.dkit < NKIT ? DRUM_KIT_ALT[set.dkit - 1] : DRUM_KIT[set.dpat];   /* KIT: one kit for every pattern */
     {   /* the main page's DRUMS is the kit's master level */
         float m = (float)set.drums * 0.01f;
         m = m * (1.6f - 0.6f * m);
@@ -502,7 +558,9 @@ static void play(int idx)
 {
     chord_t c;
     float notes[4], bass, g = active ? glide_s() : 0.0f;
+    sus_now = cur_sus;
     chord_of(idx, &c, notes, &bass);
+    sus_now = 0;
     show_chord(idx, &c, notes, bass, g);
     eng_chord(notes, bass, glide_s());
 }
@@ -512,7 +570,7 @@ static void play(int idx)
  * the rhythm, the drums and an outside clock (the engine changes them on its steps). PLAY plays / stops. A key played
  * while it loops takes over (the loop stops). Kept until the next REC (not across a restart). */
 #define SEQ_MAX 16
-static struct { uint8_t n; uint8_t key[SEQ_MAX]; int8_t shift[SEQ_MAX]; } seq;
+static struct { uint8_t n; uint8_t key[SEQ_MAX]; int8_t shift[SEQ_MAX]; uint8_t sus[SEQ_MAX]; } seq;
 static uint8_t seq_rec, seq_play, seq_len = 2;          /* seq_len: SEQ page LENGTH (SEQ_STEPS) */
 #define NSEQ_LEN 5
 static const uint8_t SEQ_STEPS[NSEQ_LEN] = {4, 8, 16, 32, 64};
@@ -538,7 +596,9 @@ static void seq_chord(int i, chord_t *c, float *notes, float *bass)
 {
     int k, tr = (int)seq_trk - 12;
     key_shift = seq.shift[i];
+    sus_now = seq.sus[i];
     chord_of(seq.key[i], c, notes, bass);
+    sus_now = 0;
     for (k = 0; k < 4; k++) notes[k] += (float)tr;
     *bass += (float)tr;
     c->root = (c->root + tr + 24) % 12;
@@ -565,7 +625,7 @@ static void seq_add(int idx)
 {
     char t[16];
     if (!seq_rec || seq.n >= SEQ_MAX) return;
-    seq.key[seq.n] = (uint8_t)idx; seq.shift[seq.n] = (int8_t)key_shift; seq.n++;
+    seq.key[seq.n] = (uint8_t)idx; seq.shift[seq.n] = (int8_t)key_shift; seq.sus[seq.n] = cur_sus; seq.n++;
     int_text(seq.n, t); text_cat(t, seq.n == 1 ? " CHORD" : " CHORDS");
     app_say("REC", t);
 }
@@ -579,27 +639,25 @@ static void rechord(void)
 }
 
 /* ------------------------------------------------------------------ pages --- */
-enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_GROOVE2, NPAGE };
+enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, NPAGE };
 static const char *const PAGE_NAME[NPAGE] = {"MAIN", "FX", "CHORDS", "GROOVE", "BASS", "DECOR", "DRUMS", "SEQ", "MIXER",
-                                             "DRUMS 2", "GROOVE 2"};
-static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_ARP, B_GLO, B_ENV};
+                                             "DRUMS 2", "FX 2"};
+static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_ARP, B_GLO, B_FX};
 static const uint8_t PAGE_RGB[NPAGE][3] = {{255, 150, 220}, {190, 150, 255}, {120, 230, 255}, {255, 214, 110},
                                           {140, 240, 150}, {235, 235, 240}, {255, 140, 100}, {200, 255, 120},
-                                          {255, 190, 120}, {255, 170, 110}, {255, 214, 110}};
+                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}};
 
 enum { KD_PCT, KD_OFF, KD_GLIDE, KD_BPM, KD_BIP, KD_LIST, KD_JUNO, KD_TR, KD_SOUND };
-enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND };
+enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND, G_RHYTHM };
 typedef struct {
     const char *lab;
     uint8_t *v;
     uint8_t lo, hi, kind, grp;
     const char *const *names;
 } kdef_t;
-static uint8_t spare_knob;                       /* GROOVE 2's free slots: they show a dash and do nothing */
-static const char *const SPARE_NAME[] = {"-"};
 static const kdef_t KD[NPAGE][4] = {
     {{"SOUND", &set.sound, 0, NSOUND - 1, KD_SOUND, G_SOUND, 0}, {"CUTOFF", &set.cutoff, 0, 100, KD_PCT, G_PARAMS, 0},
-     {"GLIDE", &set.glide, 0, 100, KD_GLIDE, G_NONE, 0}, {"LENGTH", &set.gate, 0, 100, KD_PCT, G_GROOVE, 0}},
+     {"GLIDE", &set.glide, 0, 100, KD_GLIDE, G_PARAMS, 0}, {"LENGTH", &set.gate, 0, 100, KD_PCT, G_GROOVE, 0}},
     {{"TAPE ECHO", &set.delay, 0, 100, KD_OFF, G_FX, 0}, {"PHASER", &set.trem, 0, 100, KD_OFF, G_FX, 0},
      {"JUNO", &set.chorus, 0, 100, KD_JUNO, G_FX, 0}, {"CLOUD", &set.reverb, 0, 100, KD_PCT, G_FX, 0}},
     {{"KEY", &set.key, 0, 11, KD_LIST, G_CHORD, NOTE}, {"VOICING", &set.voicing, 0, 2, KD_LIST, G_CHORD, VOICING_NAME},
@@ -612,16 +670,16 @@ static const kdef_t KD[NPAGE][4] = {
      {"EYES", &set.eyes, 0, NEYE - 1, KD_LIST, G_NONE, EYE_NAME},
      {"BACKDROP", &set.decor, 0, NDECOR - 1, KD_LIST, G_NONE, DECOR_NAME},
      {"EXTRA", &set.acc, 0, NACC - 1, KD_LIST, G_NONE, ACC_NAME}},
-    {{"PATTERN", &set.dpat, 0, NDRUM - 1, KD_LIST, G_DRUMS, DRUM_NAME}, {"KICK", &set.dkick, 0, 100, KD_OFF, G_DRUMS, 0},
-     {"SNARE", &set.dsn, 0, 100, KD_OFF, G_DRUMS, 0}, {"HI-HAT", &set.dhat, 0, 100, KD_OFF, G_DRUMS, 0}},
-    {{"LENGTH", &seq_len, 0, NSEQ_LEN - 1, KD_LIST, G_SEQ, SEQ_LEN_NAME}, {"TRANSPOSE", &seq_trk, 0, 24, KD_TR, G_SEQ, 0},
-     {"ORDER", &seq_ord, 0, NORD - 1, KD_LIST, G_SEQ, ORD_NAME}, {"SOUND", &set.sound, 0, NSOUND - 1, KD_SOUND, G_SOUND, 0}},
+    {{"KICK", &set.dkick, 0, 100, KD_OFF, G_DRUMS, 0}, {"SNARE", &set.dsn, 0, 100, KD_OFF, G_DRUMS, 0},
+     {"HI-HAT", &set.dhat, 0, 100, KD_OFF, G_DRUMS, 0}, {"RIM", &set.drim, 0, 100, KD_OFF, G_DRUMS, 0}},
+    {{"LENGTH", &seq_len, 0, NSEQ_LEN - 1, KD_LIST, G_SEQ, SEQ_LEN_NAME}, {"SOUND", &set.sound, 0, NSOUND - 1, KD_SOUND, G_SOUND, 0},
+     {"RHYTHM", &set.rhythm, 0, NRHYTHM - 1, KD_LIST, G_RHYTHM, RHYTHM_NAME}, {"STRUM", &set.strum, 0, 100, KD_OFF, G_GROOVE, 0}},
     {{"SYNTH", &set.synth, 0, 100, KD_OFF, G_MIX, 0}, {"BASS", &set.blevel, 0, 100, KD_PCT, G_BASS, 0},
      {"DRUMS", &set.drums, 0, 100, KD_OFF, G_DRUMLVL, 0}, {"MASTER", &set.master, 0, 100, KD_PCT, G_MIX, 0}},
-    {{"RIM", &set.drim, 0, 100, KD_OFF, G_DRUMS, 0}, {"CLAP", &set.dcl, 0, 100, KD_OFF, G_DRUMS, 0},
-     {"TOM", &set.dtm, 0, 100, KD_OFF, G_DRUMS, 0}, {"COWBELL", &set.dbl, 0, 100, KD_OFF, G_DRUMS, 0}},
-    {{"STRUM", &set.strum, 0, 100, KD_OFF, G_GROOVE, 0}, {"-", &spare_knob, 0, 0, KD_LIST, G_NONE, SPARE_NAME},
-     {"-", &spare_knob, 0, 0, KD_LIST, G_NONE, SPARE_NAME}, {"-", &spare_knob, 0, 0, KD_LIST, G_NONE, SPARE_NAME}},
+    {{"PATTERN", &set.dpat, 0, NDRUM - 1, KD_LIST, G_DRUMS, DRUM_NAME}, {"SOUND", &set.dkit, 0, NKIT - 1, KD_LIST, G_DRUMS, KIT_NAME},
+     {"TOM", &set.dtm, 0, 100, KD_OFF, G_DRUMS, 0}, {"CLAP", &set.dcl, 0, 100, KD_OFF, G_DRUMS, 0}},
+    {{"ROTARY", &set.rot, 0, 100, KD_OFF, G_FX, 0}, {"CHORUS", &set.ch2, 0, 100, KD_OFF, G_FX, 0},
+     {"PLATE", &set.plate, 0, 100, KD_OFF, G_FX, 0}, {"HALL", &set.hall, 0, 100, KD_OFF, G_FX, 0}},
 };
 
 static int settings_ok(void)
@@ -650,7 +708,11 @@ void app_init(void)
         int n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
         if (n == (int)SET_V1_SIZE) { set.synth = 100; set.master = 100; drums2_defaults(&set); }
         else if (n == (int)SET_V2_SIZE) drums2_defaults(&set);
+        else if (n == (int)SET_V3_SIZE) { set.rot = set.ch2 = set.plate = set.hall = 0; }
         else if (n != (int)sizeof set) set.magic = 0;
+        if (set.dkit >= NKIT) set.dkit = 0;       /* (a save from before the KIT: 0) */
+        if (set.mout > 2) set.mout = 0;           /* (a save from before MIDI OUT's mode: 0) */
+        if (set.page >= NPAGE) set.page = PG_MAIN;   /* (a save that left on GROOVE 2, a page that is gone) */
         if (!settings_ok()) settings_defaults();
     }
     eng_init();
@@ -670,6 +732,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 
 void app_panic(void) { eng_panic(); }
 
+
 /* ------------------------------------------------------------------ UI --- */
 static struct {
     char msg[2][24];
@@ -688,6 +751,7 @@ static struct {
     int8_t ban_key;
 } ui;
 
+static uint16_t page_col(void);
 static void banner(const char *big, const char *line, uint16_t col, int key, uint32_t ms)
 {
     uint32_t i;
@@ -730,6 +794,16 @@ void app_say(const char *a, const char *b)
 }
 
 static int8_t cur_song = -1;              /* the song loaded or stored last (0..11), shown at the bottom; -1: none */
+
+/* v50: the platform's backup and restore (device/backup.c): the settings and the 8 songs, over USB */
+int app_backup_playing(void) { return active || seq_play || seq_rec; }
+void app_backup_flush(void) { if (set_dirty && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) set_dirty = 0; }   /* (the songs are saved when stored) */
+void app_backup_hold(int on) { backup_hold = (uint8_t)(on != 0); }
+void app_backup_restored(void)         /* everything from the flash again, as at power-on */
+{
+    seq.n = 0; seq_play = seq_rec = 0; held_idx = -1; cur_idx = -1; active = 0; cur_song = -1; set_dirty = 0;
+    app_init();
+}
 static void dirty(void) { set_dirty = 1; dirty_at = plat_ms(); }
 
 static void wrap_u8(uint8_t *v, int32_t d, int n) { *v = (uint8_t)(((int32_t)*v + d % n + n) % n); }
@@ -793,6 +867,10 @@ static void apply_group(int g)
     case G_SEQ: if (seq_play) seq_send(); break;
     case G_MIX: send_mix(); break;
     case G_SOUND: send_sound(); break;
+    case G_RHYTHM:
+        send_rhythm();
+        if (!set.rhythm && held_idx < 0 && active) stop();   /* no rhythm, no latch (as the ALGORITHM knob) */
+        break;
     case G_DRUMLVL:
         if ((set.drums > 0) != (prev_drums > 0)) send_params();
         send_drums();
@@ -882,6 +960,12 @@ static void button(int k)
         else fun(k == B_ARP ? B_REC : k);         /* HOME + SEQ a pirouette, + PLAY the picture only, + ARP food */
         return;
     }
+    if ((ui.btn >> B_HOME) & 1u && k == B_OCTDN) {   /* HOME + OCT-: SUS for the next chord: SUS2, SUS4, off */
+        ui.home_long = 1;
+        sus_arm = (uint8_t)((sus_arm + 1u) % 3u);
+        banner(sus_arm == 1 ? "SUS2" : sus_arm == 2 ? "SUS4" : "NO SUS", sus_arm ? "THE NEXT CHORD" : "OFF", page_col(), -1, 1800u);
+        return;
+    }
     if ((ui.btn >> B_HOME) & 1u && k == B_OCTUP) {   /* HOME + OCT+: the audio load, its peak since, the dropouts */
         char a[16];
         ui.home_long = 1;
@@ -892,9 +976,15 @@ static void button(int k)
             char x[12];
             int_text((int32_t)plat_xruns(), x);
             b[0] = 0; text_cat(b, "PEAK "); text_cat(b, t); text_cat(b, " XRUNS "); text_cat(b, x);
-            app_say(a, b);
+            banner(a, b, page_col(), -1, 6000u);   /* (v44: a big banner for 6 s: the small top line was gone in 1.3 s) */
         }
         cpu_peak = 0;
+        return;
+    }
+    if ((ui.btn >> B_HOME) & 1u && k == B_FX) {   /* HOME + FX: the effects' second page, and back to the first */
+        ui.home_long = 1;
+        set.page = set.page == PG_FX2 ? PG_FX : PG_FX2;
+        dirty();
         return;
     }
     if ((ui.btn >> B_HOME) & 1u && k == B_GLO) {   /* HOME + GLO: the drums' second page, and back to the first */
@@ -910,8 +1000,10 @@ static void button(int k)
             set.midimap = (uint8_t)((set.midimap + 1u) % NMAP);
             app_say("MIDI MAP", MAP_NAME[set.midimap]);
             dirty();
-        } else if (k == B_ENV) {                      /* HOME + ENV: GROOVE's second page (LENGTH), and back */
-            set.page = set.page == PG_GROOVE2 ? PG_GROOVE : PG_GROOVE2;
+        } else if (k == B_ENV) {                      /* HOME + ENV: the MIDI out's mode: as played / whole notes */
+            set.mout = (uint8_t)((set.mout + 1u) % 3u);
+            eng_midi_mode(set.mout);
+            app_say("MIDI OUT", set.mout == 0u ? "WHOLE NOTES" : set.mout == 1u ? "AS PLAYED" : "CLOCK ONLY");
             dirty();
         } else {                                      /* HOME + EDIT: the next MIDI channel (ALL, 1..16) */
             char t[4];
@@ -922,7 +1014,6 @@ static void button(int k)
         }
         return;
     }
-    if (k == B_ENV && set.page == PG_GROOVE2) { set.page = PG_MAIN; dirty(); return; }
     for (p = 1; p < NPAGE; p++)
         if (PAGE_BTN[p] == k) {          /* a page; the same button again: back to the main page */
             set.page = (uint8_t)(set.page == p ? PG_MAIN : p);
@@ -1003,7 +1094,7 @@ static void mn_play_pending(void)
     mn_pend = -1;
     idx = note_key(note, &sh);
     if (set.rhythm && active && held_idx < 0 && mn_note == note && cur_idx == idx) stop();
-    else { seq_live(); key_shift = sh; held_idx = idx; mn_note = note; play(idx); seq_add(idx); }
+    else { seq_live(); key_shift = sh; held_idx = idx; mn_note = note; cur_sus = sus_arm; sus_arm = 0; play(idx); seq_add(idx); }
 }
 static void midi_notes(uint32_t now)
 {
@@ -1038,16 +1129,17 @@ enum { CC_HERE = 0xF0, CC_PAGE, CC_GRID, CC_RHYTHM, CC_SOUND, CC_OCTAVE, CC_STRU
 #define KS 0x80u                          /* a line of the KEYSTEP 37 preset only */
 static const uint8_t CC_MAP[][3] = {      /* cc, page (or CC_*), knob (| KS) */
     {12, PG_MIX, 2},                                                                  /* drums level (left MAIN) */
-    {20, PG_MAIN, 1}, {21, PG_MAIN, 2}, {22, PG_MAIN, 3}, {23, PG_GROOVE2, 0},        /* cutoff glide length strum */
+    {20, PG_MAIN, 1}, {21, PG_MAIN, 2}, {22, PG_MAIN, 3}, {23, PG_SEQ, 3},        /* cutoff glide length strum */
     {24, PG_FX, 0}, {25, PG_FX, 1}, {26, PG_FX, 2}, {27, PG_FX, 3},                   /* delay tremolo chorus reverb */
     {28, PG_ACC, 0}, {29, PG_ACC, 1}, {30, PG_ACC, 2}, {31, PG_ACC, 3},               /* key voicing richness strum */
     {102, PG_GROOVE, 0}, {103, PG_GROOVE, 1}, {104, PG_GROOVE, 2}, {105, PG_GROOVE, 3},   /* bpm swing density side */
     {106, PG_BASS, 0}, {107, PG_BASS, 1}, {108, PG_BASS, 2}, {109, PG_BASS, 3},       /* sound level riff filter */
-    {110, PG_DRUMS, 0}, {111, PG_DRUMS, 1}, {52, PG_DRUMS, 2}, {112, PG_DRUMS, 3},   /* DRUMS: pattern kick snare hi-hat */
-    {113, PG_DRUMS2, 0}, {53, PG_DRUMS2, 1}, {54, PG_DRUMS2, 2}, {55, PG_DRUMS2, 3},  /* DRUMS 2: rim clap tom cowbell */
+    {111, PG_DRUMS, 0}, {52, PG_DRUMS, 1}, {112, PG_DRUMS, 2}, {113, PG_DRUMS, 3},   /* DRUMS: kick snare hi-hat rim */
+    {110, PG_DRUMS2, 0}, {55, PG_DRUMS2, 1}, {54, PG_DRUMS2, 2}, {53, PG_DRUMS2, 3},  /* DRUMS 2: pattern sound(kit) tom clap */
+    {56, PG_FX2, 0}, {57, PG_FX2, 1}, {58, PG_FX2, 2}, {59, PG_FX2, 3},               /* FX 2: rotary chorus plate hall */
     {114, PG_DECOR, 0}, {115, PG_DECOR, 1}, {116, PG_DECOR, 2}, {117, PG_DECOR, 3},   /* creature eyes backdrop extra */
     {74, PG_MAIN, 1}, {91, PG_FX, 3}, {93, PG_FX, 2},           /* the usual numbers: brightness, reverb, chorus */
-    {71, PG_DRUMS, 1 | KS}, {76, PG_DRUMS, 3 | KS}, {77, PG_DRUMS2, 0 | KS},   /* KEYSTEP 37: knobs 2-4 kick, hi-hat,
+    {71, PG_DRUMS, 0 | KS}, {76, PG_DRUMS, 2 | KS}, {77, PG_DRUMS, 3 | KS},   /* KEYSTEP 37: knobs 2-4 kick, hi-hat,
                                                                              * rim (knob 1, 74: cutoff, as above) */
     {1, PG_BASS, 0 | KS},                                                  /* KEYSTEP 37: the strip, the bass sound */
     {16, CC_HERE, 0}, {17, CC_HERE, 1}, {18, CC_HERE, 2}, {19, CC_HERE, 3},
@@ -1064,7 +1156,7 @@ static void cc_param(int p, int k, int v)
     prev_drums = set.drums;
     *d->v = (uint8_t)n;
     apply_group(d->grp);
-    if (((p == PG_DRUMS && k > 0) || p == PG_DRUMS2) && !set.drums && n > 0) {   /* a drum turned up while the drums are off: on */
+    if ((p == PG_DRUMS || (p == PG_DRUMS2 && k >= 2)) && !set.drums && n > 0) {   /* a drum turned up while the drums are off: on */
         set.drums = 70;
         apply_group(G_DRUMLVL);
     }
@@ -1084,7 +1176,7 @@ static void cc_set(int cc, int v)
         switch (CC_MAP[i][1]) {
         case CC_HERE: cc_param(set.page, k, v); break;
         case CC_PAGE:
-            if ((n = cc_step(v, PG_GROOVE2)) != set.page) { set.page = (uint8_t)n; dirty(); }
+            if ((n = cc_step(v, PG_DRUMS2 + 1)) != set.page) { set.page = (uint8_t)n; dirty(); }
             break;
         case CC_GRID:
             if ((n = cc_step(v, NGRID)) == set.grid) break;
@@ -1147,7 +1239,10 @@ static void midi_ccs(void)
  * and its chord loop (REC / PLAY) in it. The MIDI map and channel stay as they are (the keyboard's, not the song's).
  * Songs stored before (8 setups, no loop) are read and kept. */
 #define NSLOT 12
-#define SLOT_MAGIC 0x534C5433u            /* "SLT3": with the second drum page's levels */
+#define SLOT_MAGIC 0x534C5434u            /* "SLT4": settings of sizeof settings_t (FX 2) */
+#define SLOT3_MAGIC 0x534C5433u           /* "SLT3": settings of SET_V3_SIZE (v25 to v35) */
+#define SONG3_SIZE (SET_V3_SIZE + 4u + 16u + 16u)
+#define SLOT3_SIZE (4u + 12u * SONG3_SIZE)
 #define SLOT2_MAGIC 0x534C5432u           /* "SLT2": the loop, settings of SET_V2_SIZE (v18 to v24) */
 #define SLOT1_MAGIC 0x534C5431u           /* "SLT1": 8 settings of SET_V1_SIZE, then 8 used flags */
 #define SLOT1_SIZE (4u + 8u * SET_V1_SIZE + 8u)
@@ -1176,6 +1271,22 @@ static void slots_load(void)
 {
     int n = plat_store_load(OBJ_SLOTS, &slots, sizeof slots), i;
     if (n == (int)sizeof slots && slots.magic == SLOT_MAGIC) return;
+    if (n == (int)SLOT3_SIZE && slots.magic == SLOT3_MAGIC) {   /* the 12 songs of v25 to v35: kept, FX 2 off */
+        static uint8_t old[SLOT3_SIZE];
+        memcpy(old, &slots, SLOT3_SIZE);
+        memset(&slots, 0, sizeof slots);
+        for (i = 0; i < 12; i++) {
+            const uint8_t *o = old + 4u + (uint32_t)i * SONG3_SIZE;
+            memcpy(&slots.g[i].s, o, SET_V3_SIZE);
+            slots.g[i].s.rot = slots.g[i].s.ch2 = slots.g[i].s.plate = slots.g[i].s.hall = 0;
+            slots.g[i].used = o[SET_V3_SIZE]; slots.g[i].n = o[SET_V3_SIZE + 1];
+            slots.g[i].len = o[SET_V3_SIZE + 2]; slots.g[i].rsv = o[SET_V3_SIZE + 3];
+            memcpy(slots.g[i].key, o + SET_V3_SIZE + 4, 16);
+            memcpy(slots.g[i].shift, o + SET_V3_SIZE + 20, 16);
+        }
+        slots.magic = SLOT_MAGIC;
+        return;
+    }
     if (n == (int)SLOT2_SIZE && slots.magic == SLOT2_MAGIC) {   /* the 12 songs stored before: kept, snare etc. at their defaults */
         static uint8_t old[SLOT2_SIZE];
         memcpy(old, &slots, SLOT2_SIZE);
@@ -1213,12 +1324,13 @@ static void slots_load(void)
 static void slot_store(int i)
 {
     char t[8];
+    if (backup_hold) { app_say("BACKUP", "RUNNING"); return; }
     song_t *g = &slots.g[i];
     g->s = set;
     g->used = 1;
     g->n = seq.n; g->len = seq_len;
     g->rsv = (uint8_t)((((int)seq_trk - 12) & 31) | (seq_ord << 5));   /* transpose (5 bits, signed), order */
-    memcpy(g->key, seq.key, sizeof g->key);
+    { int q; for (q = 0; q < SEQ_MAX; q++) g->key[q] = (uint8_t)(seq.key[q] | (seq.sus[q] & 3u) << 5); }   /* (v48: the SUS flag rides in the key's spare bits: older songs read as 0) */
     memcpy(g->shift, seq.shift, sizeof g->shift);
     int_text(i + 1, t);
     if (plat_store_save(OBJ_SLOTS, &slots, sizeof slots) == 0) {
@@ -1248,6 +1360,8 @@ static void slot_recall(int i)
         return;
     }
     set = g->s;
+    if (set.dkit >= NKIT) set.dkit = 0;
+    if (set.mout > 2) set.mout = 0;
     set.midimap = was.midimap; set.midich = was.midich; set.page = was.page;
     if (!settings_ok() || g->n > SEQ_MAX || g->len >= NSEQ_LEN) { set = was; app_say("SONG", "NOT READABLE"); return; }
     seq_live();                           /* a loop playing stops: the song's is ready for PLAY */
@@ -1255,11 +1369,10 @@ static void slot_recall(int i)
     seq.n = g->n; seq_len = g->len;
     seq_trk = (uint8_t)(12 + ((int)((int8_t)(uint8_t)(g->rsv << 3)) >> 3));
     seq_ord = (uint8_t)((g->rsv >> 5) & 3u);
-    memcpy(seq.key, g->key, sizeof seq.key);
+    { int q; for (q = 0; q < SEQ_MAX; q++) { seq.key[q] = (uint8_t)(g->key[q] & 31u); seq.sus[q] = (uint8_t)((g->key[q] >> 5) & 3u); } }
     memcpy(seq.shift, g->shift, sizeof seq.shift);
     send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_fx(); send_params(); send_mix();
-    if (!set.rhythm && held_idx < 0 && active) stop();
-    rechord();
+    if (active || seq_play) { held_idx = -1; stop(); }   /* v49: a loaded song never starts or keeps anything playing: PLAY (its loop) or a key starts it */
     dirty();
     cur_song = (int8_t)i;
     {
@@ -1310,7 +1423,7 @@ static void input(void)
         if ((keys & bit) && !(ui.keys & bit)) {
             /* with a rhythm the chord keeps playing: the same key again stops it */
             if (set.rhythm && active && held_idx < 0 && cur_idx == (int)k) stop();
-            else { seq_live(); key_shift = 0; mn_note = -1; held_idx = (int)k; play((int)k); seq_add((int)k); }
+            else { seq_live(); key_shift = 0; mn_note = -1; held_idx = (int)k; cur_sus = sus_arm; sus_arm = 0; play((int)k); seq_add((int)k); }
         } else if (!(keys & bit) && (ui.keys & bit) && held_idx == (int)k) {
             held_idx = -1;
             if (!set.rhythm) stop();
@@ -1371,7 +1484,7 @@ static void input(void)
     ui.keys = keys;
     ui.btn = btn;
     /* auto-save: 4 s after the last change, and never while a chord plays (a flash write stops the sound) */
-    if (set_dirty && !active && plat_ms() - dirty_at > 4000u) {
+    if (set_dirty && !active && !backup_hold && plat_ms() - dirty_at > 4000u) {
         if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) set_dirty = 0;
         else dirty_at = plat_ms();
     }
@@ -2389,7 +2502,14 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "root")) *got = set.root;
     else if (!strcmp(what, "midimap")) *got = set.midimap;
     else if (!strcmp(what, "midich")) *got = set.midich;
-    else if (!strcmp(what, "croot")) *got = active ? build_chord(cur_idx).root : -1;
+    else if (!strcmp(what, "croot")) { sus_now = cur_sus; *got = active ? build_chord(cur_idx).root : -1; sus_now = 0; }
+    else if (!strcmp(what, "susarm")) *got = sus_arm;
+    else if (!strcmp(what, "seqsus")) *got = seq_play && seq_shown >= 0 ? seq.sus[seq_map[seq_shown]] : -1;
+    else if (!strcmp(what, "cbits")) {          /* the chord playing: bit 0 minor 3rd, 1 major 3rd, 2 minor 7th, 3 major 7th, 4 flat 5th, 5 sharp 5th */
+        chord_t cc;
+        sus_now = cur_sus; cc = build_chord(cur_idx); sus_now = 0;
+        *got = !active ? -1 : (has(&cc, 3) | has(&cc, 4) << 1 | has(&cc, 10) << 2 | has(&cc, 11) << 3 | has(&cc, 6) << 4 | has(&cc, 8) << 5);
+    }
     else if (!strcmp(what, "cminor")) {         /* the chord playing has a minor third (1), a major one (0) */
         chord_t c = build_chord(cur_idx);
         int i, m = 0;
@@ -2404,6 +2524,12 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "dcl")) *got = set.dcl;
     else if (!strcmp(what, "dtm")) *got = set.dtm;
     else if (!strcmp(what, "dbl")) *got = set.dbl;
+    else if (!strcmp(what, "dkit")) *got = set.dkit;
+    else if (!strcmp(what, "mout")) *got = set.mout;
+    else if (!strcmp(what, "rot")) *got = set.rot;
+    else if (!strcmp(what, "ch2")) *got = set.ch2;
+    else if (!strcmp(what, "plate")) *got = set.plate;
+    else if (!strcmp(what, "hall")) *got = set.hall;
     else if (!strcmp(what, "synth")) *got = set.synth;
     else if (!strcmp(what, "master")) *got = set.master;
     else if (!strcmp(what, "seqlen")) *got = seq_len;

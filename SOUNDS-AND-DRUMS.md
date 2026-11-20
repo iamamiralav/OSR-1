@@ -180,3 +180,50 @@ Not possible: 3/4 and 6/8 feels, because the grid is a fixed 16 steps.
 ### Measured on the FM-1 (v28)
 DARK WAVE pads (STATIC WALL, NIGHT DRIFT) with DARK PULSE bass, POST PUNK drums, every effect at max: CPU 58 to 66%, peak 66%,
 0 dropouts, also over 60 seconds of playing. Your setup was stored in song 12 first and loaded back afterwards.
+
+
+## More drums, kits, bass and riffs (v34)
+
+**Drum KIT (DRUMS 2, K4).** One kit for every pattern: 808, 909, ACOUSTIC, LO-FI, INDUSTRIAL, GATED 80S, TIGHT, SOFT, TRIBAL,
+BIG ROOM. PATTERN'S OWN (the first) keeps each pattern's own kit as before. A kit sets the kick's pitch drop and body, the hi-hat's
+tone and decay, the rim, the snare's tone, noise and decay, the clap tail, the tom's pitch and decay. The numbers are my own tuning
+of this engine's voices, aimed at the style in the name; they are not recordings or measurements of those machines.
+The cowbell level knob made room for it: the level stays where it was saved, and a pattern's cowbell still plays.
+
+**20 new drum patterns (40 to 59):** REGGAETON, DNB, JUNGLE, FOOTWORK, DUBSTEP, LAID BACK, CUMBIA, AFROBEAT, BOOGIE, ELECTRO BREAK,
+NEW JACK, GABBER, PSY TRANCE, TECHNO TOMS, DEEP HOUSE, AFRO HOUSE, AMEN BREAK, SKA, BALLAD, MARCH. 16 steps each. They are my
+own sketches of those grooves from general knowledge (for example the dembow's kick on every beat with the snare hits on the
+"and" of the second and fourth beats); I did not check them note by note against sources.
+
+**9 new bass sounds:** ORGAN BASS, UPRIGHT, SUPER SAW BASS, CLAV BASS, ELECTRO BASS, GROWL, DEEP SUB, ARP BASS, FM SLAP.
+Built from the same oscillator, filter and FM parts as the other table basses (see v27). Their levels were measured one by one in the
+simulator and set to the median of the older bass sounds (within 0.2 dB).
+
+**16 new bass riffs:** MOTOWN, BLUES WALK, SKA WALK, DEMBOW, HALF STEP, GARAGE, AFROBEAT, ARP UP, PEDAL, BOOM BAP, ROOTS, TUMBAO,
+BOSSA 2, ELECTRO, STADIUM, SYNC 16. The same 16-step notation as before (x note, X accent, o octave, 5 fifth, 7 flat seventh,
+- tie, . rest). They are only root, fifth, octave and flat-seventh patterns: no chromatic walking lines.
+
+**Not judged by ear.** I can measure level and check the patterns' notes, not how they sound.
+
+### Measured on the FM-1 (v34)
+GROWL, SUPER SAW BASS and DEEP SUB basses with the BIG ROOM kit, a drum pattern, every effect at max, 30 s: CPU 50 to 58 %,
+no dropouts. (The effects no longer run on the bass since v33, which keeps the load lower than in v27.)
+
+
+## FX 2: rotary, chorus, plate, hall (v36)
+
+HOME + FX opens the second effects page. All four act on the synth only (the bass and the drums stay dry), like the first page.
+
+| Knob | What it is | How it is made |
+| --- | --- | --- |
+| ROTARY | A rotary-speaker (Leslie-style) effect. 0 = off; more = faster rotors (about 0.8 to 6.7 Hz) | The sound is split at about 700 Hz. The high part (horn) is delayed up to 0.8 ms and made louder and softer as it turns (doppler and amplitude), the low part (drum) only gets a shallow amplitude movement. Two microphones a quarter turn apart give the stereo. The speed rises and falls slowly, like real rotors. |
+| CHORUS | A second chorus, slower and wider than JUNO | Two delays of about 16 and 22 ms, each moved slowly (0.37 and 0.53 Hz), one to each side. |
+| PLATE | A bright reverb, about 2 s | A 4-line feedback network (the same design as CLOUD), short lines, little damping, no pre-delay. |
+| HALL | A medium hall, about 2.8 s | The same network with longer lines, more damping and a 22 ms pre-delay. |
+
+**Honest limits.** These are my own simple designs from the general description of these effects; I did no new research for them, and
+I cannot judge how they sound. The rotary has one speed knob, not a slow/fast switch with its own acceleration. PLATE and HALL have fixed
+decay times. The page-1 JUNO is also a chorus and CLOUD is also a hall; page 2 adds different ones.
+
+**Cost.** With all four at 0 nothing is computed and the sound is byte for byte the same as v35 (checked by rendering both and comparing).
+Everything on both pages at max, with drums and a heavy bass: CPU 64 to 65 % on the FM-1, no dropouts in 30 s (about 15 points more than without page 2).

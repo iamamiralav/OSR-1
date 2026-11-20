@@ -1,0 +1,123 @@
+# SUS: HOME + OCT- arms sus2 for the next chord (F# minor, 7th: the iv, Bm7, becomes B7sus2)
+wait 600
+tap SEL
+wait 30
+turn K1 6
+turn K3 -3
+turn K3 1
+turn K4 2
+wait 60
+expect key 6
+expect root 2
+key 12 down
+wait 40
+expect croot 11
+expect cbits 5
+key 12 up
+wait 60
+press HOME
+wait 40
+tap OCT-
+wait 40
+release HOME
+wait 60
+expect susarm 1
+expect octave 0
+key 12 down
+wait 40
+expect croot 11
+expect cbits 4
+expect susarm 0
+key 12 up
+wait 60
+key 12 down
+wait 40
+expect cbits 5
+key 12 up
+wait 60
+# twice: sus4 (B C# E A is not it: B E F# A = 5-bit: perfect fourth, no third)
+press HOME
+wait 40
+tap OCT-
+wait 40
+tap OCT-
+wait 40
+release HOME
+wait 60
+expect susarm 2
+key 12 down
+wait 40
+expect cbits 4
+key 12 up
+wait 60
+# a loop: F#m | Dmaj7 | B7sus2 | F#m
+tap REC
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 200
+key 16 down
+wait 30
+key 16 up
+wait 200
+press HOME
+wait 40
+tap OCT-
+wait 40
+release HOME
+wait 40
+key 12 down
+wait 30
+key 12 up
+wait 200
+key 7 down
+wait 30
+key 7 up
+wait 200
+tap REC
+wait 60
+tap PLAY
+wait 200
+expect seqplay 1
+expect seqsus 0
+wait 2100
+expect seqsus 0
+wait 2000
+expect seqsus 1
+wait 2000
+expect seqsus 0
+# stored in a song and loaded back: the SUS flag stays with its chord
+tap PLAY
+wait 100
+press SAVE
+wait 40
+key 7 down
+wait 1800
+key 7 up
+wait 100
+release SAVE
+wait 200
+expect song 1
+tap REC
+wait 30
+tap REC
+wait 60
+press SAVE
+wait 40
+key 7 down
+wait 150
+key 7 up
+wait 100
+release SAVE
+wait 300
+tap PLAY
+wait 200
+expect seqplay 1
+expect seqsus 0
+wait 2100
+expect seqsus 0
+wait 2000
+expect seqsus 1
+wait 2000
+expect seqsus 0

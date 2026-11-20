@@ -35,10 +35,83 @@ static int16_t rv_line0[3109] PLAT_POOL, rv_line1[3797] PLAT_POOL, rv_line2[4513
 static float ap_buf0[241] PLAT_POOL, ap_buf1[359] PLAT_POOL, ap_buf2[563] PLAT_POOL, ap_buf3[773] PLAT_POOL;
 static int16_t *const rv_line[4] = {rv_line0, rv_line1, rv_line2, rv_line3};
 static float *const ap_buf[4] = {ap_buf0, ap_buf1, ap_buf2, ap_buf3};
+/* FX page 2: two more reverbs (the same 4-line feedback network as the cloud, shorter and fixed): a PLATE (bright, 2 s)
+ * and a HALL (medium, 2.8 s, with a pre-delay). Each is computed only while its knob is up (and 12 s after). */
+#define PL_N0 1103u
+#define PL_N1 1327u
+#define PL_N2 1559u
+#define PL_N3 1823u
+#define HL_N0 2003u
+#define HL_N1 2411u
+#define HL_N2 2909u
+#define HL_N3 3413u
+#define HL_PRE 970u                      /* 22 ms */
+static int16_t pl_l0[PL_N0] PLAT_POOL, pl_l1[PL_N1] PLAT_POOL, pl_l2[PL_N2] PLAT_POOL, pl_l3[PL_N3] PLAT_POOL;
+static int16_t hl_l0[HL_N0] PLAT_POOL, hl_l1[HL_N1] PLAT_POOL, hl_l2[HL_N2] PLAT_POOL, hl_l3[HL_N3] PLAT_POOL;
+static float pl_a0[89] PLAT_POOL, pl_a1[131] PLAT_POOL, pl_a2[191] PLAT_POOL, pl_a3[263] PLAT_POOL;
+static float hl_a0[149] PLAT_POOL, hl_a1[233] PLAT_POOL, hl_a2[347] PLAT_POOL, hl_a3[479] PLAT_POOL;
+static float hl_pre[HL_PRE] PLAT_POOL;
+typedef struct {
+    int16_t *line[4]; uint32_t len[4], w[4];
+    float *ap[4]; uint32_t aplen[4], apw[4];
+    float *pre; uint32_t prelen, prew;
+    float lp[4], g[4], hpl, hpr, damp;
+} rvs_t;
+static rvs_t RVP = {{pl_l0, pl_l1, pl_l2, pl_l3}, {PL_N0, PL_N1, PL_N2, PL_N3}, {0, 0, 0, 0},
+                    {pl_a0, pl_a1, pl_a2, pl_a3}, {89u, 131u, 191u, 263u}, {0, 0, 0, 0}, 0, 0, 0, {0, 0, 0, 0}, {0, 0, 0, 0}, 0, 0, 0.78f};
+static rvs_t RVH = {{hl_l0, hl_l1, hl_l2, hl_l3}, {HL_N0, HL_N1, HL_N2, HL_N3}, {0, 0, 0, 0},
+                    {hl_a0, hl_a1, hl_a2, hl_a3}, {149u, 233u, 347u, 479u}, {0, 0, 0, 0}, hl_pre, HL_PRE, 0, {0, 0, 0, 0}, {0, 0, 0, 0}, 0, 0, 0.55f};
+static void rvs_zero(rvs_t *r)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {
+        zero(r->line[k], r->len[k] * sizeof(int16_t)); zero(r->ap[k], r->aplen[k] * sizeof(float));
+        r->w[k] = 0; r->apw[k] = 0; r->lp[k] = 0.0f;
+    }
+    if (r->pre) zero(r->pre, r->prelen * sizeof(float));
+    r->prew = 0; r->hpl = r->hpr = 0.0f;
+}
+/* the lines' feedback for a decay of t60 seconds */
+static void rvs_decay(rvs_t *r, float t60)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) r->g[k] = fm_exp2f(-3.0f * 3.321928f * (float)r->len[k] / (SR * t60));
+}
+/* one sample in, a stereo return out (the cloud's arithmetic: diffusers, 4 damped lines, a Householder mix, a ~180 Hz
+ * high-pass on the return) */
+static void rvs_run(rvs_t *r, float in, float *ol, float *orr)
+{
+    float x = in + 1e-15f, yl[4], sumy = 0.0f, a, b;
+    uint32_t k;
+    if (r->pre) { float p = r->pre[r->prew]; r->pre[r->prew] = x; if (++r->prew == r->prelen) r->prew = 0; x = p; }
+    for (k = 0; k < 4u; k++) {
+        float *ab = r->ap[k], d = ab[r->apw[k]], o = d - 0.75f * x;
+        ab[r->apw[k]] = x + 0.75f * o;
+        if (++r->apw[k] == r->aplen[k]) r->apw[k] = 0;
+        x = o;
+    }
+    for (k = 0; k < 4u; k++) {
+        float o = (float)r->line[k][r->w[k]] * (1.0f / 16384.0f);
+        r->lp[k] += r->damp * (o - r->lp[k]);
+        yl[k] = r->lp[k];
+        sumy += yl[k];
+    }
+    sumy *= 0.5f;
+    for (k = 0; k < 4u; k++) {
+        r->line[k][r->w[k]] = (int16_t)(fm_clampf((yl[k] - sumy) * r->g[k] + x, -1.99f, 1.99f) * 16384.0f);
+        if (++r->w[k] == r->len[k]) r->w[k] = 0;
+    }
+    a = (yl[0] + yl[2]) * 0.6f; b = (yl[1] + yl[3]) * 0.6f;
+    r->hpl += 0.0253f * (a - r->hpl); r->hpr += 0.0253f * (b - r->hpr);
+    *ol = a - r->hpl; *orr = b - r->hpr;
+}
+/* rotary speaker: the signal split at ~700 Hz; the horn (high band) is delayed a little and louder or softer as it turns
+ * (doppler and amplitude), the drum (low band) is only amplitude; the two microphones are a quarter turn apart */
+static float rot_buf[64];
 
 /* ------------------------------------------------------------------ command queue (main loop -> render) --- */
 enum { CMD_SOUND, CMD_RHYTHM, CMD_CHORD, CMD_STOP, CMD_PARAMS, CMD_FX, CMD_GROOVE, CMD_DRUMS, CMD_BASS, CMD_MUFFLE,
-       CMD_BLIP, CMD_PANIC, CMD_SYNC, CMD_PROG, CMD_PROG_RUN, CMD_MIX, CMD_DRUMS2 };
+       CMD_BLIP, CMD_PANIC, CMD_SYNC, CMD_PROG, CMD_PROG_RUN, CMD_MIX, CMD_DRUMS2, CMD_FX2, CMD_MIDIMODE, CMD_GLIDE };
 typedef struct {
     uint8_t t;
     union {
@@ -56,6 +129,8 @@ typedef struct {
         struct { uint8_t n, buf; uint8_t steps, rnd; } pg;   /* a progression: its chords in pg_notes[buf] */
         struct { float syn, mst; } x;                  /* the mixer */
         struct { float s, c, t, b; } d2;               /* the second drum page's levels */
+        struct { float rot, ch, pl, hl; } f2;          /* FX page 2 */
+        uint8_t mm;                                    /* the MIDI out mode: 0 as played, 1 whole notes */
     } u;
 } cmd_t;
 #define QN 16u
@@ -142,18 +217,26 @@ static struct {
     uint32_t ch_w, dl_w, rv_w[4], ap_w[4], pre_w;
     float rv_lp[4], rv_g[4], rv_hpl, rv_hpr, rv_xl, rv_xr, dl_lp;
     float dl_time;
+    /* FX page 2: rotary, chorus 2, plate, hall (levels 0..1) and their state */
+    float rot, ch2, plate, hall, rot_spd, rot_ph, rot_lo, rot_dh, rot_hl, rot_hr, rot_dl, rot_dr, rot_sdh, rot_shl, rot_shr, rot_sdl, rot_sdr;
+    float c2_ph1, c2_ph2, c2_d1, c2_d2, c2_s1, c2_s2, fx_l, fx_r;
+    uint32_t pl_tail, hl_tail, rot_w;
     /* clock for the screen */
     uint32_t samples;
     volatile int last_step;
     volatile uint32_t last_step_ms;
     volatile int last_kick;
     /* MIDI out (USB): the chord's and the bass's notes as they sound, channel 1 */
-    uint8_t mv[4], mb, mvel;
+    float pg_glide;                     /* GLIDE (seconds) between the loop's chords */
+    float clk_left;                     /* MIDI clock out: samples to the next pulse */
+    uint8_t clk_on;                     /* the clock is running (a Start went out) */
+    uint8_t mv[4], mb, mvel, mwhole, mnone;       /* mwhole: MIDI out sends the chord as whole notes, not each rhythm step */
     volatile int last_hit;
     volatile uint32_t last_hit_ms;
     float level;
     /* the chord progression (the app's looper): its chords change on the steps, in time with the rhythm */
     uint8_t pg_on, pg_n, pg_buf, pg_steps, pg_cnt, pg_rnd;   /* pg_rnd: the next chord a random other one */
+    uint8_t pg_same;                    /* v47: the chord that just came is the one that played (F#m | D | B | F#m, the loop wraps into F#m): this step gets a hit */
     volatile int pg_i;
 } E;
 /* the progression's chords, written by the main loop into the buffer the render is not reading (two of them) */
@@ -208,6 +291,7 @@ void eng_chord(const float notes[4], float bass, float glide_s)
     push(&c);
 }
 void eng_stop(void) { cmd_t c; c.t = CMD_STOP; push(&c); }
+void eng_glide(float glide_s) { cmd_t c; c.t = CMD_GLIDE; c.u.m = glide_s; push(&c); }
 void eng_prog(const float notes[][4], const float *bass, int n, int steps, int random)
 {
     cmd_t c;
@@ -235,6 +319,18 @@ void eng_params(float bpm, float cut_hz, float q, float side, int drums_on)
     cmd_t c;
     c.t = CMD_PARAMS;
     c.u.p.bpm = bpm; c.u.p.cut = cut_hz; c.u.p.q = q; c.u.p.side = side; c.u.p.drums = (uint8_t)drums_on;
+    push(&c);
+}
+void eng_midi_mode(int mode)
+{
+    cmd_t c;
+    c.t = CMD_MIDIMODE; c.u.mm = (uint8_t)mode;
+    push(&c);
+}
+void eng_fx2(float rotary, float chorus2, float plate, float hall)
+{
+    cmd_t c;
+    c.t = CMD_FX2; c.u.f2.rot = rotary; c.u.f2.ch = chorus2; c.u.f2.pl = plate; c.u.f2.hl = hall;
     push(&c);
 }
 void eng_fx(float reverb, float delay, float trem, float chorus)
@@ -324,9 +420,17 @@ static uint8_t midi_note(float m)
     int n = (int)(m + 0.5f);
     return (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
 }
+/* MIDI clock out (USB): 24 pulses per quarter note from the tempo, a Start when the rhythm / loop begins and a Stop when
+ * it ends, so another FM-1 or a drum machine follows. Not sent while this one follows a clock itself (no loop). */
+static void __attribute__((noinline)) midi_rt(uint8_t b)
+{
+    if (plat_midi_out_room(TO_USB) >= 4u) plat_midi_send(0x0Fu | (uint32_t)b << 8, TO_USB);
+}
 static void midi_voice_on(int i)
 {
     uint8_t n = midi_note(E.v[i].target);
+    if (E.mnone) return;                              /* clock only: no notes */
+    if (E.mwhole && E.mv[i] == n) return;             /* whole notes: it is sounding already, a rhythm step does not retrigger it */
     if (E.mv[i] != MIDI_NONE) midi_off(E.mv[i]);
     midi_on(n, E.mvel);
     E.mv[i] = n;
@@ -334,8 +438,9 @@ static void midi_voice_on(int i)
 static void midi_bass_on(void)
 {
     uint8_t n;
-    if (E.bsound == BASS_OFF) return;
-    n = midi_note(E.btarget + (float)E.boff);
+    if (E.bsound == BASS_OFF || E.mnone) return;
+    n = midi_note(E.btarget + (E.mwhole ? 0.0f : (float)E.boff));    /* whole notes: the bass's root, held, not its riff */
+    if (E.mwhole && E.mb == n) return;
     if (E.mb != MIDI_NONE) midi_off(E.mb);
     midi_on(n, E.mvel);
     E.mb = n;
@@ -365,7 +470,7 @@ static void midi_retarget(void)
         neu[i] = E.mv[i] == MIDI_NONE ? MIDI_NONE : midi_note(E.v[i].target);
     }
     old[4] = E.mb;
-    neu[4] = E.mb == MIDI_NONE || E.bsound == BASS_OFF ? MIDI_NONE : midi_note(E.btarget + (float)E.boff);
+    neu[4] = E.mb == MIDI_NONE || E.bsound == BASS_OFF ? MIDI_NONE : midi_note(E.btarget + (E.mwhole ? 0.0f : (float)E.boff));
     for (i = 0; i < 5; i++)
         if (neu[i] != MIDI_NONE && !midi_in_set(old, 5, neu[i]) && !midi_in_set(neu, i, neu[i])) { midi_on(neu[i], E.mvel); n++; }
     for (i = 0; i < 5; i++)
@@ -397,8 +502,10 @@ static void hit(float vel, float gate_s, float atk)
     E.mvel = (uint8_t)(30.0f + 97.0f * fm_minf(1.0f, vel));
     for (i = 0; i < 4; i++) {           /* strum: the voices start one after the other, low to high */
         E.sdel[i] = E.strum * 0.032f * SR * (float)i;
-        if (E.sdel[i] > 0.0f) E.sg[i] = 0.0f;
-        else {
+        if (E.sdel[i] > 0.0f) {
+            E.sg[i] = 0.0f;
+            if (E.mwhole) midi_voice_on(i);      /* whole notes: the strum stays inside, MIDI gets the chord together */
+        } else {
             if (p->engine == ENGINE_PLUCK) excite(&E.v[i], p->bright);
             midi_voice_on(i);
         }
@@ -478,6 +585,24 @@ static const bass_def_t BASS_DEF[NBASS_SOUND - BASS_MOOG] = {
     {W_SQUARE, W_SAW, W_SAW, 1.002f, 1.0f, 0.55f, 0.4f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 2.6f, 0.06f, 0.55f, 1.1f, 0.99975f, 0.0f, 1.78f, 0},
     /* DARK PULSE: two squares and a sub into the ladder, closed and resonant (a cold synth bass) */
     {W_SQUARE, W_SQUARE, W_SAW, 1.006f, 1.0f, 0.6f, 0.4f, 0.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.8f, 0.3f, 0.9f, 1.3f, 1.0f, 0.0f, 1.05f, 1},
+    /* ORGAN BASS: drawbars, sines at the note, an octave up and an octave down (a pedal organ), no filter movement */
+    {W_SINE, W_SINE, W_SINE, 2.0f, 0.5f, 0.7f, 0.35f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.1f, 1.0f, 0.0f, 1.0f, 0.0f, 0.80f, 0},
+    /* UPRIGHT: a triangle, a saw and a sub sine, a soft pluck that dies away (a double bass's attack and decay) */
+    {W_TRI, W_SAW, W_SINE, 1.002f, 0.5f, 0.7f, 0.25f, 0.45f, 0.0f, 0.0f, 0.0f, 0.0f, 1.8f, 0.07f, 0.8f, 0.4f, 0.99965f, 0.0f, 1.68f, 0},
+    /* SUPER SAW BASS: three saws spread wide, a sub, a slow ladder */
+    {W_SAW, W_SAW, W_SAW, 1.012f, 0.988f, 0.5f, 0.5f, 0.5f, 0.3f, 0.0f, 0.0f, 0.0f, 1.0f, 0.3f, 0.7f, 0.0f, 1.0f, 0.0f, 0.96f, 1},
+    /* CLAV BASS: a square and its octave, a very short bright filter pop (a clavinet-style funk bass) */
+    {W_SQUARE, W_SAW, W_SAW, 2.0f, 1.0f, 0.7f, 0.2f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 3.5f, 0.05f, 0.6f, 0.3f, 0.9996f, 0.0f, 1.51f, 0},
+    /* ELECTRO BASS: a saw and a square, a medium pluck (an early drum-machine era bass) */
+    {W_SAW, W_SQUARE, W_SAW, 1.004f, 1.0f, 0.6f, 0.5f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 2.2f, 0.12f, 0.6f, 0.5f, 0.9997f, 0.0f, 1.50f, 0},
+    /* GROWL: saws, a square an octave down and a sub, the filter swung hard (a dubstep-style growl) */
+    {W_SAW, W_SAW, W_SQUARE, 1.008f, 0.5f, 0.6f, 0.5f, 0.35f, 0.3f, 0.0f, 0.0f, 0.0f, 2.5f, 0.35f, 0.35f, 1.2f, 1.0f, 3.0f, 1.07f, 1},
+    /* DEEP SUB: a sine and a sub sine, saturated a little: sub-bass for a big system */
+    {W_SINE, W_SINE, W_SINE, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.6f, 0.0f, 0.0f, 0.0f, 0.0f, 0.1f, 1.0f, 1.0f, 1.0f, 0.0f, 0.91f, 0},
+    /* ARP BASS: a square and a saw, a short pluck (a sequenced synth bass) */
+    {W_SQUARE, W_SAW, W_SAW, 1.005f, 1.0f, 0.6f, 0.45f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.05f, 0.7f, 0.0f, 0.9995f, 0.0f, 1.53f, 0},
+    /* FM SLAP: FM, the modulator three times the note, a bright pop that falls fast */
+    {W_SINE, W_SINE, W_SINE, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.9f, 3.0f, 0.15f, 0.0f, 0.06f, 1.3f, 0.0f, 0.99965f, 0.0f, 1.48f, 0},
 };
 
 /* one sample of a table bass (before its filter): oscillators, or an FM pair, and the sub */
@@ -522,6 +647,22 @@ static const char *const MOTIF_STR[NMOTIF] = {
     "x.o.x.5.o.x.o.5.",     /* hook B */
     "x-x-x-x-x-x-x-5-",     /* legato eighths, a fifth at the end */
     "x.xx.xx.x.xx.xo.",     /* goth run: restless */
+    "x..xx.o.x..xx.5.",     /* motown: a bouncing root with octave and fifth */
+    "x---5---o---7---",     /* blues walk: root, fifth, octave, flat seventh */
+    "x.5.x.5.x.5.x.o.",     /* ska walk: root and fifth on every beat */
+    "X..x..X.X..x..X.",     /* dembow: the reggaeton pulse */
+    "X-------.x.o.x..",     /* half-step: a long note, a small answer */
+    "X.....x...x.x...",     /* garage: skipping two-step */
+    "x..x.x..x.x..x.o",     /* afrobeat: syncopated, a lift at the end */
+    "x.5.o.5.x.5.o.5.",     /* arp up: root, fifth, octave, fifth */
+    "x.x.xxx.x.x.xxx.",     /* pedal: the root, restless */
+    "X.....x.....X...",     /* boom bap: heavy and slow */
+    "x--.x-.x--.5-.o.",     /* roots: reggae-like, spaced */
+    "x..x..x-.x..x-o.",     /* tumbao: anticipated beats */
+    "x--x5--xo--x5-..",     /* bossa 2 */
+    "x...x...x.o.x...",     /* electro: steady, one lift */
+    "X-------X-------",     /* stadium: two long accents */
+    "x.xx..x.x.xx..x.",     /* syncopated sixteenths */
 };
 
 static void bass_hit(float gate_s, int off, int acc)
@@ -551,12 +692,19 @@ static void on_step(void)
                 if (j >= E.pg_n - 1) j = E.pg_n - 2;
                 E.pg_i = j >= E.pg_i ? j + 1 : j;
             } else E.pg_i = (E.pg_i + 1) % E.pg_n;
+            {   /* the same chord again (a loop that ends on its first chord, or one chord alone): a new bar must be heard, so the step hits */
+                int pv = (int)((E.pg_i + E.pg_n - 1u) % E.pg_n), same = 1, q;
+                for (q = 0; q < 4; q++) if (pg_notes[E.pg_buf][pv][q] != pg_notes[E.pg_buf][E.pg_i][q]) same = 0;
+                if (pg_bass[E.pg_buf][pv] != pg_bass[E.pg_buf][E.pg_i]) same = 0;
+                E.pg_same = (uint8_t)(same && !E.pg_rnd);
+            }
             chord_by_step = !E.rh.hold;
-            chord_cmd(pg_notes[E.pg_buf][E.pg_i], pg_bass[E.pg_buf][E.pg_i], 0.0f);
+            chord_cmd(pg_notes[E.pg_buf][E.pg_i], pg_bass[E.pg_buf][E.pg_i], E.pg_glide);   /* the GLIDE knob slides the loop's chords too */
             chord_by_step = 0;
         }
         E.pg_cnt++;
     }
+    if (E.rh.hold) E.pg_same = 0;        /* (a pad hits again at every chord change anyway) */
     if (E.drums_on && E.active && !E.rh.hold) {      /* the drums play with a rhythm only */
         if (E.dr.k[i] > 0.0f) {
             E.k_tail = E.k_last; E.k_ph = 0.0f; E.k_amp = 1.0f; E.k_pitch = 1.0f;
@@ -581,6 +729,7 @@ static void on_step(void)
     if (E.active && !E.rh.hold) {
         float v = E.rh.v[i];
         int nlen = E.rh.len[i];
+        if (E.pg_same) { if (v < 0.9f) v = 0.9f; if (nlen < 2) nlen = 2; E.pg_same = 0; }   /* (v47: the bar of a repeated chord starts with a hit) */
         if (v > 0.0f && E.dens < 0.0f && i != 0 && rndu() < -E.dens * 0.75f) v = 0.0f;      /* fewer hits */
         else if (v <= 0.0f && E.dens > 0.0f && (i & 1) && !(E.stage >= 1 && E.stage <= 3)
                  && rndu() < E.dens * 0.5f) { v = 0.45f; nlen = 1; }                        /* ghost hits */
@@ -666,6 +815,7 @@ static void run_commands(void)
             E.active = 0;
             if (E.stage >= 1 && E.stage <= 3) E.gate_left = 0.0f;
             if (E.bstage >= 1 && E.bstage <= 2) E.bgate = 0.0f;
+            if (E.mwhole) { midi_chord_off(); midi_bass_off(); }   /* whole notes: the stop is what ends them */
             check_run();
             break;
         case CMD_PARAMS:
@@ -674,6 +824,12 @@ static void run_commands(void)
             check_run();
             E.dl_time = fm_minf(0.75f * 60.0f / E.bpm * SR, (float)(DL_N - 2u));
             break;
+        case CMD_GLIDE: E.pg_glide = c->u.m; break;
+        case CMD_MIDIMODE:
+            E.mwhole = c->u.mm == 0u; E.mnone = c->u.mm == 2u;
+            if (E.mnone) { midi_chord_off(); midi_bass_off(); }   /* clock only: whatever still sounds is ended */
+            break;
+        case CMD_FX2: E.rot = c->u.f2.rot; E.ch2 = c->u.f2.ch; E.plate = c->u.f2.pl; E.hall = c->u.f2.hl; break;
         case CMD_FX: E.rev = c->u.f.rev; E.del = c->u.f.del; E.trem = c->u.f.trem; E.chorus = c->u.f.chorus; rv_decay(E.rev); break;
         case CMD_MUFFLE: E.muf_t = c->u.m; break;
         case CMD_BLIP:
@@ -750,6 +906,8 @@ void eng_init(void)
     zero(ch_buf, sizeof ch_buf);
     zero(dl_buf, sizeof dl_buf);
     zero(rv_pre, sizeof rv_pre);
+    rvs_zero(&RVP); rvs_zero(&RVH); zero(rot_buf, sizeof rot_buf);
+    rvs_decay(&RVP, 2.0f); rvs_decay(&RVH, 2.8f);
     for (i = 0; i < 4; i++) {
         zero(rv_line[i], RV_LEN[i] * sizeof(int16_t));
         zero(ap_buf[i], AP_LEN[i] * sizeof(float));
@@ -763,7 +921,7 @@ void eng_init(void)
     E.rng = 0x1234567u;
     E.cut = 3800.0f; E.q = 1.0f; E.bpm = 118.0f;
     E.rh.hold = 1;
-    E.fade_len = 0.004f * SR;
+    E.fade_len = 0.012f * SR;                /* v45: 12 ms (was 4): a low chord faded in 4 ms ended with a thump */
     E.last_step = -1;
     E.gatem = 1.0f;
     for (i = 0; i < 4; i++) E.mv[i] = MIDI_NONE;
@@ -815,6 +973,36 @@ static inline float rd_line(const float *b, uint32_t n, uint32_t w, float d)   /
     a = b[u0];
     c = b[u1];
     return a + (c - a) * fr;
+}
+
+/* FX page 2, kept out of the render loop (not inlined: the loop stays small and fast) */
+static void __attribute__((noinline)) fx2_stereo(float l, float r)
+{
+    if (E.ch2 > 0.0005f) {  /* chorus 2: two slow, long delays, one to each side (an ensemble-style chorus) */
+        float w = E.ch2 * 0.9f;
+        E.c2_d1 += E.c2_s1; E.c2_d2 += E.c2_s2;
+        l += w * rd_line(ch_buf, CH_N, E.ch_w, E.c2_d1);
+        r += w * rd_line(ch_buf, CH_N, E.ch_w, E.c2_d2);
+    }
+    if (E.rot > 0.0005f) {   /* rotary speaker */
+        float m = (l + r) * 0.5f, lo, hi, hd;
+        E.rot_lo += 0.0985f * (m - E.rot_lo);
+        lo = E.rot_lo; hi = m - lo;
+        rot_buf[E.rot_w] = hi;
+        E.rot_dh += E.rot_sdh; E.rot_hl += E.rot_shl; E.rot_hr += E.rot_shr; E.rot_dl += E.rot_sdl; E.rot_dr += E.rot_sdr;
+        hd = rd_line(rot_buf, 64u, E.rot_w, E.rot_dh);
+        E.rot_w = (E.rot_w + 1u) & 63u;
+        l = hd * E.rot_hl + lo * E.rot_dl;
+        r = hd * E.rot_hr + lo * E.rot_dr;
+    }
+    E.fx_l = l; E.fx_r = r;
+}
+static void __attribute__((noinline)) fx2_verbs(float l, float r)
+{
+    float pl = 0.0f, pr = 0.0f, hl = 0.0f, hr = 0.0f;
+    if (E.pl_tail) rvs_run(&RVP, (l + r) * 0.5f * (E.plate * 0.8f), &pl, &pr);
+    if (E.hl_tail) rvs_run(&RVH, (l + r) * 0.5f * (E.hall * 0.8f), &hl, &hr);
+    E.fx_l = pl + hl; E.fx_r = pr + hr;
 }
 
 void eng_render(int32_t *lr, uint32_t n, float gain)
@@ -962,6 +1150,36 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
             /* the delay and the hall: computed while their knob is up, and 12 s more for their tails */
             if (dsend > 0.0f) E.dl_tail = (uint32_t)(12.0f * SR); else E.dl_tail = E.dl_tail > cn ? E.dl_tail - cn : 0u;
             if (rsend > 0.0f) E.rv_tail = (uint32_t)(12.0f * SR); else E.rv_tail = E.rv_tail > cn ? E.rv_tail - cn : 0u;
+            /* FX page 2: the plate's and the hall's tails; chorus 2's two delays (16 and 22 ms, each moved by a slow sine,
+             * gliding to this chunk's end); the rotary's speed (a slow ramp, like the rotors') and its gains and delay */
+            if (E.plate > 0.0f) E.pl_tail = (uint32_t)(12.0f * SR); else E.pl_tail = E.pl_tail > cn ? E.pl_tail - cn : 0u;
+            if (E.hall > 0.0f) E.hl_tail = (uint32_t)(12.0f * SR); else E.hl_tail = E.hl_tail > cn ? E.hl_tail - cn : 0u;
+            if (E.ch2 > 0.0005f) {
+                float t1, t2;
+                E.c2_ph1 += 0.37f * (float)cn / SR; if (E.c2_ph1 >= 1.0f) E.c2_ph1 -= 1.0f;
+                E.c2_ph2 += 0.53f * (float)cn / SR; if (E.c2_ph2 >= 1.0f) E.c2_ph2 -= 1.0f;
+                t1 = (0.016f + 0.0035f * fm_sin_turns(E.c2_ph1)) * SR;
+                t2 = (0.022f + 0.0035f * fm_sin_turns(E.c2_ph2)) * SR;
+                if (E.c2_d1 < 1.0f) { E.c2_d1 = t1; E.c2_d2 = t2; }
+                E.c2_s1 = (t1 - E.c2_d1) / (float)cn;
+                E.c2_s2 = (t2 - E.c2_d2) / (float)cn;
+            } else E.c2_d1 = 0.0f;
+            if (E.rot > 0.0005f) {
+                float tgt = 0.8f + 5.9f * E.rot, sn, cs, dh, gl, gr, dl, dr;
+                E.rot_spd += (tgt - E.rot_spd) * (E.rot_spd < 0.1f ? 1.0f : 0.0008f);
+                E.rot_ph += E.rot_spd * (float)cn / SR; if (E.rot_ph >= 1.0f) E.rot_ph -= 1.0f;
+                sn = fm_sin_turns(E.rot_ph); cs = fm_sin_turns(E.rot_ph + 0.25f);
+                dh = (0.0004f + 0.0004f * sn) * SR;             /* the horn's distance (doppler), up to 0.8 ms */
+                gl = 0.70f + 0.30f * sn; gr = 0.70f + 0.30f * cs;                   /* the horn's two microphones */
+                dl = 0.85f + 0.15f * fm_sin_turns(E.rot_ph * 0.85f);                /* the drum, slower and shallower */
+                dr = 0.85f + 0.15f * fm_sin_turns(E.rot_ph * 0.85f + 0.25f);
+                if (E.rot_dh < 0.0001f) { E.rot_dh = dh; E.rot_hl = gl; E.rot_hr = gr; E.rot_dl = dl; E.rot_dr = dr; }
+                E.rot_sdh = (dh - E.rot_dh) / (float)cn; E.rot_shl = (gl - E.rot_hl) / (float)cn; E.rot_shr = (gr - E.rot_hr) / (float)cn;
+                E.rot_sdl = (dl - E.rot_dl) / (float)cn; E.rot_sdr = (dr - E.rot_dr) / (float)cn;
+            } else { E.rot_dh = 0.0f; E.rot_spd = 0.0f; }
+            { uint32_t k; for (k = 0; k < 4u; k++) { RVP.lp[k] = fm_flush(RVP.lp[k]); RVH.lp[k] = fm_flush(RVH.lp[k]); }
+              RVP.hpl = fm_flush(RVP.hpl); RVP.hpr = fm_flush(RVP.hpr); RVH.hpl = fm_flush(RVH.hpl); RVH.hpr = fm_flush(RVH.hpr);
+              E.rot_lo = fm_flush(E.rot_lo); }
             E.syn_g += 0.2f * (E.syn_t - E.syn_g);
             E.mst_g += 0.2f * (E.mst_t - E.mst_g);
             for (i = 0; i < 4; i++) E.ph_z[i] = fm_flush(E.ph_z[i]);
@@ -980,6 +1198,11 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                     }
                     E.step_left -= 1.0f;
                 }
+                if (E.running && !E.clocked) {     /* MIDI clock out */
+                    if (!E.clk_on) { E.clk_on = 1; E.clk_left = 0.0f; midi_rt(0xFAu); }
+                    if (E.clk_left <= 0.0f) { midi_rt(0xF8u); E.clk_left += SR * 2.5f / E.bpm; }
+                    E.clk_left -= 1.0f;
+                } else if (E.clk_on) { E.clk_on = 0; midi_rt(0xFCu); }
                 /* amp envelope */
                 switch (E.stage) {
                 case 1: E.e += E.vel / E.atk_s; if (E.e >= E.vel) { E.e = E.vel; E.stage = 2; } break;
@@ -992,7 +1215,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                     E.gate_left -= 1.0f;
                     if (E.gate_left <= 0.0f) {
                         E.stage = 4;
-                        midi_chord_off();
+                        if (!E.mwhole || !E.active) midi_chord_off();   /* whole notes: only when the chord stops, not at each step */
                         rC = fm_expf(-1.0f / (fm_maxf(0.004f, E.rel_s / SR) * SR * 0.25f));
                     }
                 }
@@ -1003,6 +1226,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                 /* transition fade */
                 if (E.fade_left > 0.0f) {
                     fade = E.fade_left / E.fade_len;
+                    fade = fade * fade * (3.0f - 2.0f * fade);   /* v45: smoothstep, no corner at either end of the fade */
                     E.fade_left -= 1.0f;
                     if (E.fade_left <= 0.0f && E.pending) {
                         E.pending = 0;
@@ -1034,7 +1258,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                         E.sdel[i] -= 1.0f;
                         if (E.sdel[i] <= 0.0f) {
                             if (eng == ENGINE_PLUCK) excite(v, p->bright);
-                            midi_voice_on((int)i);
+                            if (!E.mwhole) midi_voice_on((int)i);   /* (whole notes: sent with the hit, together) */
                         }
                     }
                     if (eng == ENGINE_SUB) {
@@ -1134,7 +1358,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                         }
                         if (E.bstage == 1 || E.bstage == 2) {
                             E.bgate -= 1.0f;
-                            if (E.bgate <= 0.0f) { E.bstage = 3; midi_bass_off(); }
+                            if (E.bgate <= 0.0f) { E.bstage = 3; if (!E.mwhole || !E.active) midi_bass_off(); }
                         }
                         amp = E.be * (1.0f + 0.3f * (float)E.bacc);       /* an accent is louder */
                     }
@@ -1234,6 +1458,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                     l = y + jw * E.jc_lpl;
                     r = y + jw * E.jc_lpr;
                 } else l = r = y;     /* (off: not computed) */
+                if (E.ch2 > 0.0005f || E.rot > 0.0005f) { fx2_stereo(l, r); l = E.fx_l; r = E.fx_r; }   /* chorus 2, rotary (not inlined, no pointers: the loop stays small) */
                 E.ch_w = (E.ch_w + 1u) & (CH_N - 1u);
                 /* ping-pong delay (16-bit lines) */
                 {
@@ -1291,8 +1516,10 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                         {
                             float dk = fm_minf(1.0f, E.duck * 1.1f), sh = dk * dk * (3.0f - 2.0f * dk);
                             float dg = 1.0f - 0.85f * E.side * sh;
-                            l = (l * dry + dlo + ol + bass * 0.2f) * dg + kv + dh_l;
-                            r = (r * dry + dro + orr + bass * 0.2f) * dg + kv + dh_r;
+                            float pl = 0.0f, pr = 0.0f;       /* FX page 2: the plate's and the hall's returns */
+                            if (E.pl_tail || E.hl_tail) { fx2_verbs(l, r); pl = E.fx_l; pr = E.fx_r; }
+                            l = (l * dry + dlo + ol + pl + bass * 0.2f) * dg + kv + dh_l;
+                            r = (r * dry + dro + orr + pr + bass * 0.2f) * dg + kv + dh_r;
                         }
                     }
                 }

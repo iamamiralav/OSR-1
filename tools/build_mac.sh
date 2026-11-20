@@ -31,6 +31,9 @@ docker run --rm --platform linux/amd64 \
         python3 fm1-base/tools/build.py . --host
         build/host/blop_host tests/basic.txt build/host > build/host/basic.log
         build/host/blop_host tests/midi_in.txt build/host > build/host/midi_in.log
+        build/host/blop_host tests/scale.txt build/host > build/host/scale.log
+        build/host/blop_host tests/sus.txt build/host > build/host/sus.log
+        build/host/blop_host tests/loadstop.txt build/host > build/host/loadstop.log
         echo "simulator tests: ok"
         if [ -f .my_setup.h.aside ]; then mv .my_setup.h.aside my_setup.h; trap - EXIT; echo "my_setup.h: in"; fi
         python3 fm1-base/tools/build.py .'

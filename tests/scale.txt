@@ -1,0 +1,109 @@
+# SCALE MINOR in the key of F#, 7TH richness: the white keys are the key's seven chords
+wait 600
+tap SEL
+wait 30
+expect page 2
+turn K1 6
+turn K3 -3
+turn K3 1
+turn K4 2
+wait 60
+expect key 6
+expect rich 1
+expect root 2
+key 7 down
+wait 40
+expect active 1
+expect croot 6
+expect cbits 5
+key 7 up
+wait 60
+key 9 down
+wait 40
+expect croot 8
+expect cbits 21
+key 9 up
+wait 60
+key 11 down
+wait 40
+expect croot 9
+expect cbits 10
+key 11 up
+wait 60
+key 12 down
+wait 40
+expect croot 11
+expect cbits 5
+key 12 up
+wait 60
+key 14 down
+wait 40
+expect croot 1
+expect cbits 5
+key 14 up
+wait 60
+key 16 down
+wait 40
+expect croot 2
+expect cbits 10
+key 16 up
+wait 60
+key 18 down
+wait 40
+expect croot 4
+expect cbits 6
+key 18 up
+wait 60
+key 19 down
+wait 40
+expect croot 6
+expect cbits 5
+key 19 up
+wait 60
+# a key change while a chord is held: the chord follows (G minor: Gm7)
+key 7 down
+wait 40
+expect croot 6
+turn K1 1
+wait 80
+expect key 7
+expect croot 7
+expect cbits 5
+key 7 up
+wait 60
+# C major, 7th: Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7b5
+turn K1 -7
+turn K4 -1
+wait 60
+expect key 0
+expect root 1
+key 7 down
+wait 40
+expect croot 0
+expect cbits 10
+key 7 up
+wait 60
+key 14 down
+wait 40
+expect croot 7
+expect cbits 6
+key 14 up
+wait 60
+key 18 down
+wait 40
+expect croot 11
+expect cbits 21
+key 18 up
+wait 60
+# G mixolydian: the tonic is G7
+turn K1 7
+turn K4 3
+wait 60
+expect key 7
+expect root 4
+key 7 down
+wait 40
+expect croot 7
+expect cbits 6
+key 7 up
+wait 60
