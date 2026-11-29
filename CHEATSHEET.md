@@ -47,6 +47,9 @@ A page button: first press = its page, **press again = its second page (if it ha
 | **HOME + OCT-** | SUS for the next chord: SUS2 → SUS4 → off (one-shot; recorded in loops and songs) |
 | **HOME + OCT+** | CPU meter as a banner for 6 s: load, peak since last time, dropouts (XRUNS) |
 | **HOME + SCL** | Scale on/off: GRID ↔ your last scale |
+| **SCL**, again | The **SCALE** page: K1 PLAY (CHORDS / NOTES), K2 MICRO (off / on), K3 DRONE (OFF, ROOT, ROOT+5, ROOT+4), K4 DRONE LVL. See [SCALES.md](SCALES.md) |
+| **HOME + PRESET** | The second synth's preset for the song (the screen shows its number and name; the synth switches at once). SAVE + a song key stores it |
+| **HOME + SELECT** | The second synth's next / previous category (PAD, KEYS, BASS, BRASS, LEAD, ARP, PLUCK, FX) |
 | **HOME + LFO** | MIDI MAP: STANDARD → KEYSTEP 37 → OFF |
 | **HOME + EDIT** | MIDI channel: ALL → 1 → … → 16 |
 | **HOME + ENV** | MIDI OUT state (USB), each press the next: **WHOLE NOTES** (the default: the chord and the bass root held, on channel 1 and 2) → **WHOLE + BASS GROOVE** (the bass as its riff, on channel 2) → **WHOLE + ALL GROOVES** (also the synth groove, the chord notes again at every rhythm hit, on channel 3) → AS PLAYED (every step, strum included) → **CLOCK ONLY** (no notes, only tempo, Start and Stop) → WHOLE, BASS +1 OCT → WHOLE, BASS -1 OCT → PLAYED, BASS +1 OCT → PLAYED, BASS -1 OCT → ONE CHANNEL (everything on channel 1, bass at C0, drums at C1) → back. Chord = channel 1, bass = channel 2, synth groove = channel 3, drums = channel 10 (General MIDI) |

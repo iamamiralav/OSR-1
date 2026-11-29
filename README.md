@@ -16,6 +16,7 @@ Everything is documented in English:
 | [MIDI.md](MIDI.md) | MIDI in from a keyboard, MIDI out (channels), clock, foot controller |
 | [VERSIONS.md](VERSIONS.md) | Every version, what changed, how it was tested |
 | [CHANGES.md](CHANGES.md) | What changed since Blop 1.1.0, by theme |
+| [SCALES.md](SCALES.md) | The scales, the microtones, the SCALE page |
 | [SOUNDS-AND-DRUMS.md](SOUNDS-AND-DRUMS.md) | The sounds, drums and basses, and where they come from |
 | [BLOP-MAP.html](BLOP-MAP.html) | A visual map of the pages and shortcuts (open it in a browser) |
 | [CREDITS.md](CREDITS.md) | Who built what Blop stands on |
@@ -32,7 +33,9 @@ Everything is documented in English:
 ## What it does
 
 - **Chord grids:** 38 grids of 8 + 5 chords; a scale mode (MAJOR, MINOR, DORIAN, MIXOLYDIAN, HARM MINOR, LYDIAN,
-  LOCRIAN) where the white keys are the scale's seven chords on the song key; SUS2 / SUS4 for the next chord.
+  LOCRIAN, and the Middle Eastern HIJAZ, HIJAZ 6TH, HITZASKIAR, USSAK, BAYATI, SHUR, RAST, OUSAK, NAHAWAND, SABA, with
+  optional microtones, a drone and a notes mode: see [SCALES.md](SCALES.md)) where the white keys are the scale's seven
+  chords on the song key; SUS2 / SUS4 for the next chord.
 - **Rhythms:** 32 chord rhythms in two pages (page 1 is the original 16; page 2 has the pads and 12 more), and a MAIN 2 page (HOME on the main page) with the rhythm, strum, density and swing together.
 - **Arpeggiator:** 10 modes, 6 rates (triplets included), 1 to 4 octaves, gate, 10 rhythm patterns, accent, mono or
   poly (2 to 4 voices), random rests and octave jumps. Each song keeps its own arpeggiator settings.
@@ -43,6 +46,7 @@ Everything is documented in English:
 - **MIDI:** a keyboard on the 1/8" MIDI IN jack plays the chords and its knobs change the settings; MIDI clock in
   (a host's tempo leads) and out; MIDI out over USB on separate channels (chord 1, bass 2, synth groove and arpeggio 3,
   drums 10); a foot controller for PLAY / STOP and songs.
+- **A second synth:** each song can store a preset number for a FMini-1 and send it (bank + program change) when it loads.
 - **The creature:** a pufferfish on the screen that swims to the chord, swells on the rhythm and gets squashed by the
   sidechain.
 
@@ -138,7 +142,7 @@ Locally (Linux x86-64):
     tools/build_web.sh                                   # the browser version (Zig)
 
 The tests are scripts for the simulator (`tests/*.txt`): `basic`, `midi_in`, `scale`, `sus`, `loadstop`, `foot`,
-`midi_out_channels`, `arp`, `rhythm_pages`, `main2`, `octave_follow`, `drum_triplets` and `bass_triplets`.
+`midi_out_channels`, `arp`, `rhythm_pages`, `main2`, `octave_follow`, `drum_triplets`, `bass_triplets`, `orange_preset`, `maqam_scales`, `maqam_micro`, `maqam_song` and `maqam_bend`.
 
 ## Files
 

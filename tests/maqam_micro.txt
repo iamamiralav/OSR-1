@@ -1,0 +1,33 @@
+# v75: the SCALE page (SCL twice), PLAY = NOTES, MICRO, and the arpeggiator going down
+wait 600
+tap SEL
+wait 30
+expect page 2
+turn K4 14
+wait 60
+expect root 14
+tap SEL
+wait 30
+expect page 14
+turn K1 1
+wait 30
+expect splay 1
+key 7 down
+wait 60
+expect croot 0
+key 7 up
+wait 60
+key 9 down
+wait 60
+expect croot 2
+key 9 up
+wait 60
+turn K1 -1
+wait 30
+expect splay 0
+turn K3 2
+wait 30
+expect sdrone 2
+turn K2 -1
+wait 30
+expect smicro 0

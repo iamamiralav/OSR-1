@@ -149,9 +149,11 @@ static const char *const VOICING_NAME[3] = {"CLOSE", "OPEN", "WIDE"};
 /* SCALE (CHORDS page K4): GRID, Blop's grids; the others, the key pressed is the chord's root and the chord is the
  * one the scale gives on that degree of the song key (KEY). SCALE_Q: the chord on each semitone above KEY (the scale's
  * own seven, then borrowed ones on the other five); qualities as quality_ivs */
-#define NSCALE 8
-static const char *const SCALE_NAME[NSCALE] = {"GRID", "MAJOR", "MINOR", "DORIAN", "MIXOLYDIAN", "HARM MINOR", "LYDIAN", "LOCRIAN"};
-static const char SCALE_Q[NSCALE - 1][12] = {
+#define NSCALE 18
+#define NSCALE_W 7                       /* the Western scales with a hand-written chord table (SCALE_Q); the 8 after them (v74, the Middle Eastern scales) use borrow_q */
+static const char *const SCALE_NAME[NSCALE] = {"GRID", "MAJOR", "MINOR", "DORIAN", "MIXOLYDIAN", "HARM MINOR", "LYDIAN", "LOCRIAN",
+                                               "HIJAZ", "HIJAZ 6TH", "HITZASKIAR", "USSAK", "BAYATI", "SHUR", "RAST", "OUSAK", "NAHAWAND", "SABA"};
+static const char SCALE_Q[NSCALE_W][12] = {
     /*  1    b2   2    b3   3    4    #4   5    b6   6    b7   7 */
     {'M', 'M', 'm', 'M', 'm', 'M', 'd', 'V', 'M', 'm', 'M', 'd'},   /* major: I ii iii IV V vi vii */
     {'m', 'M', 'd', 'M', 'M', 'm', 'd', 'm', 'M', 'd', 'M', 'd'},   /* minor: i ii III iv v VI VII */
@@ -166,7 +168,46 @@ static const uint8_t WHITE_IDX[8] = {0, 2, 4, 5, 7, 9, 11, 12}, BLACK_IDX[5] = {
  * seven chords, key 1 on the key's own note; the black keys the five notes outside the scale, SCALE_Q's borrowed chords) */
 static const uint8_t SCALE_IV[NSCALE - 1][7] = {
     {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 10},
-    {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 6, 7, 9, 11}, {0, 1, 3, 5, 6, 8, 10}};
+    {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 6, 7, 9, 11}, {0, 1, 3, 5, 6, 8, 10},
+    /* v74, the notes as written (SCALES_HANDOFF.md); the microtones (cents) are for the next step. A half-flat or a few cents off keeps the written note's semitone */
+    {0, 1, 4, 5, 7, 8, 10},     /* HIJAZ:      H 1.5 H W H W W */
+    {0, 1, 4, 5, 7, 9, 10},     /* HIJAZ 6TH:  the 6th raised (half-flat 6th, written 6) */
+    {0, 1, 4, 5, 7, 8, 11},     /* HITZASKIAR: H 1.5 H W H 1.5 H (double harmonic) */
+    {0, 2, 3, 5, 7, 9, 10},     /* USSAK:      climbing: 2nd and 6th a koma flat (written 2 and 6) */
+    {0, 2, 3, 5, 7, 8, 10},     /* BAYATI:     the 2nd half-flat (written 2) */
+    {0, 2, 3, 5, 7, 8, 10},     /* SHUR:       the 2nd koron (written 2), the 5th variable */
+    {0, 2, 4, 5, 7, 9, 11},     /* RAST:       the 3rd and 7th half-flat (written 3 and 7) */
+    {0, 1, 3, 5, 7, 8, 10},     /* OUSAK:      Phrygian */
+    {0, 2, 3, 5, 7, 8, 11},     /* NAHAWAND:   harmonic minor going up (v75; not in the handoff: the common Arabic form) */
+    {0, 2, 3, 4, 7, 8, 10}};    /* SABA:       1, half-flat 2, b3, b4, 5, b6, b7 (v75; not in the handoff: ask the teacher) */
+/* v75: the cents of each degree as SCALES_HANDOFF.md gives them (going up), then for the Middle Eastern scales the notes and cents going DOWN
+ * (where the handoff says a degree changes: Hijaz 6th's 6th, Ussak's 2nd and 6th, Shur's 5th, Rast's 7th) */
+#define NSCALE_E (NSCALE - 1 - NSCALE_W)
+static const int8_t SCALE_C[NSCALE - 1][7] = {
+    {0}, {0}, {0}, {0}, {0}, {0}, {0},
+    {0, 12, -12, 0, 0, 0, 0},           /* HIJAZ */
+    {0, 12, -12, 0, 0, -50, 0},         /* HIJAZ 6TH */
+    {0, 12, -15, 0, 0, 12, -15},        /* HITZASKIAR */
+    {0, -23, 0, 0, 0, -23, 0},          /* USSAK (climbing) */
+    {0, -50, 0, 0, 0, 0, 0},            /* BAYATI */
+    {0, -50, 0, 0, 0, 0, 0},            /* SHUR (koron 2nd) */
+    {0, 0, -50, 0, 0, 0, -50},          /* RAST */
+    {0},                                /* OUSAK */
+    {0},                                /* NAHAWAND */
+    {0, -50, 0, 0, 0, 0, 0}};           /* SABA */
+static const uint8_t SCALE_DV[NSCALE_E][7] = {
+    {0, 1, 4, 5, 7, 8, 10}, {0, 1, 4, 5, 7, 8, 10}, {0, 1, 4, 5, 7, 8, 11}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 10},
+    {0, 2, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 4, 7, 8, 10}};
+static const int8_t SCALE_DC[NSCALE_E][7] = {
+    {0, 12, -12, 0, 0, 0, 0}, {0, 12, -12, 0, 0, 0, 0}, {0, 12, -15, 0, 0, 12, -15}, {0, -68, 0, 0, 0, 0, 0}, {0, -50, 0, 0, 0, 0, 0},
+    {0, -50, 0, 0, -50, 0, 0}, {0, 0, -50, 0, 0, 0, 0}, {0}, {0}, {0, -50, 0, 0, 0, 0, 0}};
+/* the SCALE page (SCL pressed twice): PLAY (chords or the scale's notes), MICRO (the cents on or off), DRONE and its level. Not saved: they start as below */
+static uint8_t scale_micro, scale_drone, scale_dlvl = 40;   /* (v78: MICRO starts OFF) */
+static const char *const PLAYMODE_NAME[2] = {"CHORDS", "NOTES"};
+static const char *const DRONE_NAME[4] = {"OFF", "ROOT", "ROOT+5", "ROOT+4"};
+static int sc_deg(int sc, int pc) { int d; for (d = 0; d < 7; d++) if (SCALE_IV[sc][d] == pc) return d; return -1; }
+/* the chord on a semitone outside a Middle Eastern scale (the black keys): major, the tritone diminished */
+static char borrow_q(int semi) { return semi == 6 ? 'd' : 'M'; }
 static char scale_q(int sc, int i)
 {
     const uint8_t *s = SCALE_IV[sc];
@@ -259,7 +300,7 @@ static chord_t build_chord(int key)
                 if (!in && no < 5) out[no++] = j;
             }
             for (i = 0; i < 5; i++) if (BLACK_IDX[i] == pos) semi = out[i];
-            c.n = quality_ivs(SCALE_Q[sc][semi], set.rich, c.iv);
+            c.n = quality_ivs(sc < NSCALE_W ? SCALE_Q[sc][semi] : borrow_q(semi), set.rich, c.iv);
         }
         c.root = (set.key + semi) % 12;
         c.bass_off = 0;
@@ -526,7 +567,11 @@ static void clock_follow(uint32_t now)
         app_say("MIDI SYNC", "OFF");
     }
 }
-static void send_mix(void) { eng_mix((float)set.synth * 0.01f, (float)set.master * 0.01f); }
+static uint8_t scale_play;                /* (v75, below: PLAY = NOTES) */
+static void send_mix(void)
+{   /* v76: the notes of PLAY = NOTES are four voices on one pitch: a bit under half the level, so they sit with the bass and drums like a chord */
+    eng_mix((float)set.synth * 0.01f * (set.root && scale_play ? 0.5f : 1.0f), (float)set.master * 0.01f);
+}
 static void send_fx(void)
 {
     eng_fx((float)set.reverb * 0.01f, (float)set.delay * 0.01f, (float)set.trem * 0.01f, (float)set.chorus * 0.01f);
@@ -589,12 +634,32 @@ static float vis_pitch(int i, uint32_t now)
 }
 
 /* a key's chord: its voicing (4 notes) and bass, in the octave key_shift says */
+static int mel_down;                      /* v75: the melody key is lower than the last one: the scale's descending notes */
 static void chord_of(int idx, chord_t *c, float *notes, float *bass)
 {
+    int i;
     *c = build_chord(idx);
+    if (set.root && scale_play) {         /* v75 PLAY = NOTES: each key one note of the scale, key 7 (C4) the key's note, every key (black ones too) the next degree */
+        int sc = set.root - 1, n = idx - KEY_C4, o = n >= 0 ? n / 7 : -((6 - n) / 7), d = n - o * 7, down = mel_down && sc >= NSCALE_W, semi, cents;
+        float m;
+        semi = down ? SCALE_DV[sc - NSCALE_W][d] : SCALE_IV[sc][d];
+        cents = scale_micro ? (down ? SCALE_DC[sc - NSCALE_W][d] : SCALE_C[sc][d]) : 0;
+        m = (float)(60 + set.key + semi + 12 * o + clamp(set.octave * 12 + key_shift, -48, 48)) + (float)cents * 0.01f;
+        for (i = 0; i < 4; i++) notes[i] = m;
+        c->n = 1; c->iv[0] = 0; c->root = (set.key + semi) % 12; c->bass_off = 0;
+        *bass = (float)(36 + c->root + clamp(c->shift, -12, 12));
+        return;
+    }
     voice_chord(c, notes);
     spread(notes, set.voicing);
     *bass = (float)(36 + (c->root + c->bass_off) % 12 + clamp(c->shift, -12, 12));
+    if (set.root && scale_micro) {        /* v75: the scale's microtones: each chord note that is a degree of the scale gets its cents */
+        for (i = 0; i < 5; i++) {
+            float *q = i < 4 ? &notes[i] : bass;
+            int d = sc_deg(set.root - 1, (((int)(*q + 0.5f) - set.key) % 12 + 12) % 12);
+            if (d >= 0) *q += (float)SCALE_C[set.root - 1][d] * 0.01f;
+        }
+    }
 }
 
 /* the screen's side of a chord: its name, the voices the creature follows, the key lit */
@@ -616,6 +681,9 @@ static void play(int idx)
     chord_t c;
     float notes[4], bass, g = active ? glide_s() : 0.0f;
     sus_now = cur_sus;
+    {   static int mel_last = -1;         /* v75: a lower key than the last one: the notes of the scale going down */
+        if (idx != mel_last) { mel_down = mel_last >= 0 && idx < mel_last; mel_last = idx; }
+    }
     chord_of(idx, &c, notes, &bass);
     sus_now = 0;
     show_chord(idx, &c, notes, bass, g);
@@ -689,24 +757,42 @@ static void seq_add(int idx)
 
 static void seq_live(void) { if (seq_play) { seq_play = 0; eng_prog_run(0); } }   /* a key takes over */
 
+static void send_scale(void)              /* v75: the engine's table for an arpeggio going down: the cents each note moves from its climbing pitch */
+{
+    int8_t dn[12];
+    int i, sc = set.root - 1;
+    memset(dn, 0, sizeof dn);
+    if (set.root && sc >= NSCALE_W)
+        for (i = 0; i < 7; i++) {
+            int d = (SCALE_DV[sc - NSCALE_W][i] - SCALE_IV[sc][i]) * 100 + (scale_micro ? SCALE_DC[sc - NSCALE_W][i] - SCALE_C[sc][i] : 0);
+            dn[SCALE_IV[sc][i]] = (int8_t)clamp(d, -127, 127);
+        }
+    eng_scale(set.key, dn);
+    eng_midi_bend(set.root && scale_play && scale_micro);   /* v79: PLAY = NOTES with MICRO: the cents go out as a pitch bend (the orange follows) */
+}
+static void send_drone(void)              /* v75: the drone's root: the song key's note in the octave from C2 up (never above F3 area), its level */
+{
+    eng_drone((float)(36 + set.key + (set.key < 5 ? 12 : 0)), scale_drone, (float)scale_dlvl * 0.01f);
+}
 static void rechord(void)
 {
+    send_scale(); send_drone(); send_mix();
     if (seq_play) seq_send();
     else if (active && cur_idx >= 0) play(cur_idx);
 }
 
 /* ------------------------------------------------------------------ pages --- */
-enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, PG_ARP, PG_ARP2, PG_MAIN2, NPAGE };
+enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, PG_ARP, PG_ARP2, PG_MAIN2, PG_SCALE, NPAGE };
 static const char *const PAGE_NAME[NPAGE] = {"MAIN", "FX", "CHORDS", "GROOVE", "BASS", "DECOR", "DRUMS", "SEQ", "MIXER",
-                                             "DRUMS 2", "FX 2", "ARP", "ARP 2", "MAIN 2"};
+                                             "DRUMS 2", "FX 2", "ARP", "ARP 2", "MAIN 2", "SCALE"};
 /* v62: ARP is the arpeggiator (its second page on the next press), EDIT the mixer, then the creature; FX and GLO their second pages on the next press */
-static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_EDIT, B_GLO, B_FX, B_ARP, B_ARP, 0xFF};
+static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_EDIT, B_GLO, B_FX, B_ARP, B_ARP, 0xFF, B_SEL};
 static const uint8_t PAGE_RGB[NPAGE][3] = {{255, 150, 220}, {190, 150, 255}, {120, 230, 255}, {255, 214, 110},
                                           {140, 240, 150}, {235, 235, 240}, {255, 140, 100}, {200, 255, 120},
-                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}, {120, 255, 200}, {120, 255, 200}, {255, 150, 220}};
+                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}, {120, 255, 200}, {120, 255, 200}, {255, 150, 220}, {120, 230, 255}};
 
 enum { KD_PCT, KD_OFF, KD_GLIDE, KD_BPM, KD_BIP, KD_LIST, KD_JUNO, KD_TR, KD_SOUND };
-enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND, G_RHYTHM, G_ARP };
+enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND, G_RHYTHM, G_ARP, G_SCALE };
 typedef struct {
     const char *lab;
     uint8_t *v;
@@ -744,6 +830,8 @@ static const kdef_t KD[NPAGE][4] = {
      {"VOICES", &arp_cfg[4], 1, 4, KD_LIST, G_ARP, ARP_VOX_NAME}, {"SPICE", &arp_cfg[7], 0, 100, KD_OFF, G_ARP, 0}},
     {{"RHYTHM", &set.rhythm, 0, NRHYTHM - 1, KD_LIST, G_RHYTHM, RHYTHM_NAME}, {"STRUM", &set.strum, 0, 100, KD_OFF, G_GROOVE, 0},
      {"DENSITY", &set.dens, 0, 100, KD_BIP, G_GROOVE, 0}, {"SWING", &set.swing, 0, 100, KD_OFF, G_GROOVE, 0}},   /* v66: the synth's rhythm (the drums are on the GLO pages) */
+    {{"PLAY", &scale_play, 0, 1, KD_LIST, G_SCALE, PLAYMODE_NAME}, {"MICRO", &scale_micro, 0, 1, KD_LIST, G_SCALE, ONOFF_NAME},
+     {"DRONE", &scale_drone, 0, 3, KD_LIST, G_SCALE, DRONE_NAME}, {"DRONE LVL", &scale_dlvl, 0, 100, KD_PCT, G_SCALE, 0}},   /* v75: the scale's page (SCL twice) */
 };
 
 static int settings_ok(void)
@@ -934,6 +1022,7 @@ static void apply_group(int g)
     case G_BASS: send_bass(); break;
     case G_ARP: send_arp(); break;
     case G_CHORD: rechord(); break;
+    case G_SCALE: rechord(); break;
     case G_SEQ: if (seq_play) seq_send(); break;
     case G_MIX: send_mix(); break;
     case G_SOUND: send_sound(); break;
@@ -966,10 +1055,33 @@ static void knob(int k, int32_t e)
     if (d->kind == KD_BIP && n == 50) app_say(d->lab, "CENTRED");
 }
 
+#include "orange_names.h"
+static int16_t orp = 1;                   /* v72: the orange's preset now, 1..200 = slot 000..199 (HOME + PRESET), saved in every song and sent when it loads */
+static void orange_send(void);
+static void orange_say(void)              /* v73: "ORANGE 008" and the preset's name */
+{
+    char l[16], t[8];
+    int k = orp - 1;
+    l[0] = 0; text_cat(l, "ORANGE ");
+    t[0] = (char)('0' + k / 100); t[1] = (char)('0' + k / 10 % 10); t[2] = (char)('0' + k % 10); t[3] = 0;
+    text_cat(l, t);
+    app_say(l, ORANGE_NAME[k]);
+}
 static void encoder(int k, int32_t e)
 {
     switch (k) {
     case EN_SELECT:
+        if ((ui.btn >> B_HOME) & 1u) {          /* v73: HOME + SELECT: the orange's next / previous category (PAD KEYS BASS BRASS LEAD ARP PLUCK FX) */
+            int c = 0, k = orp - 1;
+            ui.home_long = 1; ui.help = 0; ui.help_drawn = 0;
+            while (c < 7 && k >= ORANGE_CAT_START[c + 1]) c++;
+            if (e > 0) c = c < 7 ? c + 1 : 0;
+            else if (k == ORANGE_CAT_START[c]) c = c ? c - 1 : 7;
+            orp = (int16_t)(ORANGE_CAT_START[c] + 1);
+            orange_say();
+            orange_send();
+            return;
+        }
         wrap_u8(&set.grid, e, NGRID); set.rich = GRID_DEF[set.grid].rich; app_say("GRID", GRID_DEF[set.grid].name);
         rechord();
         break;
@@ -990,6 +1102,13 @@ static void encoder(int k, int32_t e)
         if (!set.rhythm && held_idx < 0 && active) stop();   /* no rhythm, no latch */
         break;
     case EN_PRESET:
+        if ((ui.btn >> B_HOME) & 1u) {          /* v72: HOME + PRESET: the orange's preset for this song (slot 000..199, 1..200 inside); the orange follows now */
+            ui.home_long = 1; ui.help = 0; ui.help_drawn = 0;
+            orp = (int16_t)(orp + e < 1 ? 1 : orp + e > 200 ? 200 : orp + e);
+            orange_say();
+            orange_send();
+            return;
+        }
         wrap_u8(&set.sound, e, NSOUND);
         app_say(fam_name(set.sound / PER_FAMILY), snd_name(set.sound));
         send_sound();
@@ -1102,9 +1221,9 @@ static void button(int k)
         return;
     }
     {   /* v62: a button that has two pages: the first press the first, the next the second, then the main page */
-        static const uint8_t CYC[4][3] = {{B_ARP, PG_ARP, PG_ARP2}, {B_EDIT, PG_MIX, PG_DECOR}, {B_FX, PG_FX, PG_FX2}, {B_GLO, PG_DRUMS, PG_DRUMS2}};
+        static const uint8_t CYC[5][3] = {{B_ARP, PG_ARP, PG_ARP2}, {B_EDIT, PG_MIX, PG_DECOR}, {B_FX, PG_FX, PG_FX2}, {B_GLO, PG_DRUMS, PG_DRUMS2}, {B_SEL, PG_ACC, PG_SCALE}};
         int c;
-        for (c = 0; c < 4; c++)
+        for (c = 0; c < 5; c++)
             if (CYC[c][0] == k) {
                 set.page = set.page == CYC[c][1] ? CYC[c][2] : set.page == CYC[c][2] ? PG_MAIN : CYC[c][1];
                 dirty();
@@ -1365,8 +1484,37 @@ typedef struct {
     uint8_t key[SEQ_MAX];
     int8_t shift[SEQ_MAX];
     uint8_t arp[8];                       /* v61: the arpeggiator (arp_cfg); a song of before has zeros: off */
+} song5_t;                                /* a "SLT5" song (v61 to v71) */
+typedef struct {
+    settings_t s;
+    uint8_t used, n, len, rsv;            /* the loop: n chords, each LENGTH len */
+    uint8_t key[SEQ_MAX];
+    int8_t shift[SEQ_MAX];
+    uint8_t arp[8];                       /* v61: the arpeggiator (arp_cfg); a song of before has zeros: off */
+    uint8_t orp;                          /* v72: the orange's preset for this song, 1..200 = slot 0..199 (0: a song stored before, nothing sent) */
+} song6_t;                                /* a "SLT6" song (v72 to v76) */
+typedef struct {
+    settings_t s;
+    uint8_t used, n, len, rsv;
+    uint8_t key[SEQ_MAX];
+    int8_t shift[SEQ_MAX];
+    uint8_t arp[8];
+    uint8_t orp;
+    uint8_t scs[4];                       /* v77: the SCALE page: PLAY (bit 7 set: stored), MICRO, DRONE, DRONE LVL (a song of before: the page's first values) */
 } song_t;
+#define SLOT6_MAGIC 0x534C5436u           /* "SLT6": a song with its orange preset (v72) */
+#define SLOT7_MAGIC 0x534C5437u           /* "SLT7": a song with its scale page (v77) */
+static struct { uint32_t magic; song6_t g[NSLOT]; } slots6;
+static struct { uint32_t magic; song5_t g[NSLOT]; } slots5;   /* (the size of a "SLT5" store) */
 static struct { uint32_t magic; song_t g[NSLOT]; } slots;
+static void orange_send(void)             /* bank select (CC 32: bank x 100) and Program Change on channel 1: FMini-1 loads slot orp - 1 */
+{
+    uint32_t k;
+    if (orp < 1 || orp > 200 || plat_midi_out_room(TO_USB) < 4u) return;
+    k = (uint32_t)orp - 1u;
+    plat_midi_send(0x0Bu | 0xB0u << 8 | 32u << 16 | (k / 100u) << 24, TO_USB);
+    plat_midi_send(0x0Cu | 0xC0u << 8 | (k % 100u) << 16, TO_USB);
+}
 static int slot_k = -1;                   /* the song whose key is held with SAVE */
 static uint32_t slot_at;
 static uint8_t slot_done;
@@ -1381,13 +1529,31 @@ static int slot_of(int key)
 static void slots_load(void)
 {
     int n = plat_store_load(OBJ_SLOTS, &slots, sizeof slots), i;
-    if (n == (int)sizeof slots && slots.magic == SLOT_MAGIC) return;
+    if (n == (int)sizeof slots && slots.magic == SLOT7_MAGIC) return;
+    if (n == (int)sizeof slots6) {          /* the songs of v72 to v76 ("SLT6"): kept, the scale page at its first values */
+        memcpy(&slots6, &slots, sizeof slots6);
+        if (slots6.magic == SLOT6_MAGIC) {
+            memset(&slots, 0, sizeof slots);
+            for (i = 0; i < NSLOT; i++) memcpy(&slots.g[i], &slots6.g[i], sizeof slots6.g[i]);
+            slots.magic = SLOT7_MAGIC;
+            return;
+        }
+    }
+    if (n == (int)sizeof slots5) {          /* the songs of v61 to v71 ("SLT5"): kept, the orange's preset none */
+        memcpy(&slots5, &slots, sizeof slots5);
+        if (slots5.magic == SLOT_MAGIC) {
+            memset(&slots, 0, sizeof slots);
+            for (i = 0; i < NSLOT; i++) memcpy(&slots.g[i], &slots5.g[i], sizeof slots5.g[i]);
+            slots.magic = SLOT7_MAGIC;
+            return;
+        }
+    }
     if (n == (int)SLOT4_SIZE && slots.magic == SLOT4_MAGIC) {   /* the songs of v36 to v60: kept, the arpeggiator off */
         static uint8_t old4[SLOT4_SIZE];
         memcpy(old4, &slots, SLOT4_SIZE);
         memset(&slots, 0, sizeof slots);
         for (i = 0; i < 12; i++) memcpy(&slots.g[i], old4 + 4u + (uint32_t)i * SONG4_SIZE, SONG4_SIZE);
-        slots.magic = SLOT_MAGIC;
+        slots.magic = SLOT7_MAGIC;
         return;
     }
     if (n == (int)SLOT3_SIZE && slots.magic == SLOT3_MAGIC) {   /* the 12 songs of v25 to v35: kept, FX 2 off */
@@ -1403,7 +1569,7 @@ static void slots_load(void)
             memcpy(slots.g[i].key, o + SET_V3_SIZE + 4, 16);
             memcpy(slots.g[i].shift, o + SET_V3_SIZE + 20, 16);
         }
-        slots.magic = SLOT_MAGIC;
+        slots.magic = SLOT7_MAGIC;
         return;
     }
     if (n == (int)SLOT2_SIZE && slots.magic == SLOT2_MAGIC) {   /* the 12 songs stored before: kept, snare etc. at their defaults */
@@ -1419,7 +1585,7 @@ static void slots_load(void)
             memcpy(slots.g[i].key, o + SET_V2_SIZE + 4, 16);
             memcpy(slots.g[i].shift, o + SET_V2_SIZE + 20, 16);
         }
-        slots.magic = SLOT_MAGIC;
+        slots.magic = SLOT7_MAGIC;
         return;
     }
     if (n == (int)SLOT1_SIZE && slots.magic == SLOT1_MAGIC) {   /* the 8 setups stored before: kept, no loop */
@@ -1433,11 +1599,11 @@ static void slots_load(void)
             slots.g[i].used = old[4u + 8u * SET_V1_SIZE + (uint32_t)i];
             slots.g[i].len = 2;
         }
-        slots.magic = SLOT_MAGIC;
+        slots.magic = SLOT7_MAGIC;
         return;
     }
     memset(&slots, 0, sizeof slots);
-    slots.magic = SLOT_MAGIC;
+    slots.magic = SLOT7_MAGIC;
 }
 
 static void slot_store(int i)
@@ -1452,6 +1618,8 @@ static void slot_store(int i)
     { int q; for (q = 0; q < SEQ_MAX; q++) g->key[q] = (uint8_t)(seq.key[q] | (seq.sus[q] & 3u) << 5); }   /* (v48: the SUS flag rides in the key's spare bits: older songs read as 0) */
     memcpy(g->shift, seq.shift, sizeof g->shift);
     memcpy(g->arp, arp_cfg, NARP);
+    g->orp = (uint8_t)(orp < 1 || orp > 200 ? 1 : orp);   /* v72: every song keeps the orange's preset */
+    g->scs[0] = (uint8_t)(0x80u | (scale_play & 1u)); g->scs[1] = scale_micro & 1u; g->scs[2] = scale_drone & 3u; g->scs[3] = scale_dlvl > 100u ? 100u : scale_dlvl;   /* v77 */
     int_text(i + 1, t);
     if (plat_store_save(OBJ_SLOTS, &slots, sizeof slots) == 0) {
         char l[24], x[8];
@@ -1493,7 +1661,10 @@ static void slot_recall(int i)
     seq_ord = (uint8_t)((g->rsv >> 5) & 3u);
     { int q; for (q = 0; q < SEQ_MAX; q++) { seq.key[q] = (uint8_t)(g->key[q] & 31u); seq.sus[q] = (uint8_t)((g->key[q] >> 5) & 3u); } }
     memcpy(seq.shift, g->shift, sizeof seq.shift);
-    send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_arp(); send_fx(); send_params(); send_mix();
+    if (g->scs[0] & 0x80u) { scale_play = g->scs[0] & 1u; scale_micro = g->scs[1] & 1u; scale_drone = g->scs[2] > 3u ? 0 : g->scs[2]; scale_dlvl = g->scs[3] > 100u ? 40 : g->scs[3]; }   /* v77: the song's scale page */
+    else { scale_play = 0; scale_micro = 0; scale_drone = 0; scale_dlvl = 40; }          /* (a song of before: chords, MICRO off, no drone) */
+    if (g->orp >= 1u && g->orp <= 200u) { orp = g->orp; orange_send(); }   /* v72: the orange takes this song's preset (a song of before has none: the orange stays) */
+    send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_arp(); send_fx(); send_params(); send_mix(); send_scale(); send_drone();
     if (active || seq_play) { held_idx = -1; stop(); }   /* v49: a loaded song never starts or keeps anything playing: PLAY (its loop) or a key starts it */
     dirty();
     cur_song = (int8_t)i;
@@ -1602,7 +1773,7 @@ static void input(void)
             set.page = page;
             ui.bowl = ui.dark = ui.clean = 0;
             eng_muffle(0.0f);
-            send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_arp(); send_fx(); send_params(); send_mix();
+            send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_arp(); send_fx(); send_params(); send_mix(); send_scale(); send_drone();
             dirty();
             app_say("RESET", "FIRST SETTINGS BACK");
         } else if (!ui.reset_done && ui.reset_shown != 1u + held / 1000u) {
@@ -2655,6 +2826,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "root")) *got = set.root;
     else if (!strcmp(what, "midimap")) *got = set.midimap;
     else if (!strcmp(what, "midich")) *got = set.midich;
+    else if (!strcmp(what, "orp")) *got = orp;
+    else if (!strcmp(what, "splay")) *got = scale_play;
+    else if (!strcmp(what, "smicro")) *got = scale_micro;
+    else if (!strcmp(what, "sdrone")) *got = scale_drone;
     else if (!strcmp(what, "croot")) { sus_now = cur_sus; *got = active ? build_chord(cur_idx).root : -1; sus_now = 0; }
     else if (!strcmp(what, "susarm")) *got = sus_arm;
     else if (!strcmp(what, "seqsus")) *got = seq_play && seq_shown >= 0 ? seq.sus[seq_map[seq_shown]] : -1;

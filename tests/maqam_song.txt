@@ -1,0 +1,44 @@
+# v77: a song keeps the SCALE page (PLAY, MICRO, DRONE): store it, change them, load the song
+wait 600
+tap SEL
+wait 30
+turn K4 14
+wait 30
+tap SEL
+wait 30
+expect page 14
+turn K1 1
+turn K2 -1
+turn K3 2
+wait 30
+expect splay 1
+expect smicro 0
+expect sdrone 2
+press SAVE
+wait 40
+key 7 down
+wait 1800
+key 7 up
+wait 100
+release SAVE
+wait 300
+expect song 1
+turn K1 -1
+turn K2 1
+turn K3 -2
+wait 30
+expect splay 0
+expect smicro 1
+expect sdrone 0
+press SAVE
+wait 40
+key 7 down
+wait 40
+key 7 up
+wait 100
+release SAVE
+wait 300
+expect song 1
+expect splay 1
+expect smicro 0
+expect sdrone 2

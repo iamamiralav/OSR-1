@@ -122,6 +122,14 @@ underneath. The state is shown on the screen and saved.
 A song loaded from a pedal starts nothing: PLAY (or the pedal's PLAY) starts its loop. A CC or a program change that
 nothing maps is shown on the screen (`MIDI IN  CC 14 = 127`), so you can see what your pedal sends.
 
+## A second synth (a FMini-1) that follows the songs
+
+Each song can carry a preset number for a second synth. **HOME + PRESET** picks it (0 to 199), **HOME + SELECT** jumps by
+category, SAVE + a song key stores it. When a song loads, Blop sends over USB on channel 1: **CC 32** (bank: the number
+divided by 100) and a **Program Change** (the rest), so a FMini-1 (bank x 100 + program = its preset slot) switches to
+it. A song stored before v72 sends nothing. With PLAY = NOTES and MICRO on (SCALES.md), each note's cents also go out as a
+**pitch bend** (+-2 semitones) on channel 1.
+
 ## Rhythms and the arpeggiator
 
 CC 86 picks a rhythm of page 1 (the first 16); page 2 (the pads and more) is on the FM-1: HOME + ALGORITHM. The

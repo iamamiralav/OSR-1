@@ -247,6 +247,7 @@ static struct {
     uint8_t arp_on, arp_mode, arp_rate, arp_range, arp_vox, arp_pat, arp_hit, arp_pi, arp_rest, aq_n, arp_n;
     float arp_gate, arp_acc, arp_spice, arp_ph, arp_rem, arp_idx;
     uint32_t arp_k;
+    float dr_inc[3], dr_ph[3], dr_t, dr_g;   /* v75: the drone (a held root and fifth under the scale): phase steps, phases, target and current level */
     float an[4], ag[4], arp_grp[4];     /* the chord's notes; each voice's level (a muted voice 0); the notes just played */
     float aq_d[16];                     /* the ticks to come: samples until each; aq_r: a repeat of a ratchet */
     uint8_t aq_r[16];
@@ -340,6 +341,24 @@ void eng_arp(int mode, int rate, int range, int gate, int voices, int pattern, i
     c.u.ar[0] = (uint8_t)mode; c.u.ar[1] = (uint8_t)rate; c.u.ar[2] = (uint8_t)range; c.u.ar[3] = (uint8_t)gate;
     c.u.ar[4] = (uint8_t)voices; c.u.ar[5] = (uint8_t)pattern; c.u.ar[6] = (uint8_t)accent; c.u.ar[7] = (uint8_t)spice;
     push(&c);
+}
+/* v75: the Middle Eastern scales. Written straight (no command: a table of 12 small numbers and a drone, set by the main loop; a torn read is one note out for one tick).
+ * dn[pc]: the cents a note moves when the arpeggio goes DOWN (pc: its semitone above KEY), e.g. Rast's 7th: half-flat up, plain flat 7th down */
+static int8_t sc_dn[12];
+static int sc_key;
+void eng_scale(int key, const int8_t dn[12])
+{
+    int i;
+    sc_key = key < 0 ? 0 : key % 12;
+    for (i = 0; i < 12; i++) sc_dn[i] = dn ? dn[i] : 0;
+}
+/* the drone: mode 0 off, 1 root, 2 root + fifth, 3 root + fourth; level 0..1; root: a MIDI note (fractional) */
+void eng_drone(float root, int mode, float level)
+{
+    E.dr_inc[0] = mode ? mtof(root) / SR : 0.0f;
+    E.dr_inc[1] = mode ? mtof(root + 12.0f) / SR : 0.0f;
+    E.dr_inc[2] = mode >= 2 ? mtof(root + (mode == 3 ? 5.0f : 7.0f)) / SR : 0.0f;
+    E.dr_t = mode ? 0.10f * level : 0.0f;
 }
 void eng_midi_mode(int mode)
 {
@@ -473,10 +492,32 @@ static void __attribute__((noinline)) midi_rt(uint8_t b)
 {
     if (plat_midi_out_room(TO_USB) >= 4u) plat_midi_send(0x0Fu | (uint32_t)b << 8, TO_USB);
 }
+/* v79: PLAY = NOTES with MICRO on: the note's cents go out as a pitch bend on the chord channel, so a synth that bends by +-2 semitones (the FMini-1's
+ * default) plays the quarter tone too. One bend for every voice: used for single notes only (the app turns it on for that) */
+static uint8_t mb_en;
+static int mb_last;
+static void midi_bend_set(int v)
+{
+    uint32_t u;
+    if (v == mb_last) return;
+    if (plat_midi_out_room(TO_USB) < 4u) return;
+    mb_last = v;
+    u = (uint32_t)(v + 8192);
+    plat_midi_send(0x0Eu | (0xE0u | MCH_CHORD) << 8 | (u & 127u) << 16 | ((u >> 7) & 127u) << 24, TO_USB);
+}
+void eng_midi_bend(int on)
+{
+    mb_en = on != 0;
+    if (!mb_en) midi_bend_set(0);
+}
 static void midi_voice_on(int i)
 {
     uint8_t n = midi_note(E.v[i].target);
     if (E.mnone) return;                              /* clock only: no notes */
+    if (mb_en) {
+        int bv = (int)((E.v[i].target - (float)n) * 4096.0f);
+        midi_bend_set(bv < -8192 ? -8192 : bv > 8191 ? 8191 : bv);
+    } else midi_bend_set(0);
     if (E.mwhole && E.mv[i] == n) return;             /* whole notes: it is sounding already, a rhythm step does not retrigger it */
     if (E.mv[i] != MIDI_NONE) midi_off(E.mv[i], MCH_CHORD);
     midi_on(n, E.mvel, MCH_CHORD);
@@ -786,7 +827,7 @@ static const char *const ARP_PAT[NARPPAT] = {
 static void arp_fire(int code)
 {
     int rep = code & 1, accent = code & 2, half = code & 4;
-    int j, V = E.arp_vox, L, b = 0;
+    int j, V = E.arp_vox, L, b = 0, down = 0;
     float s[4], t, d = 60.0f / E.bpm / 4.0f * SR, per, comp;
     static const float PER[6] = {4.0f, 2.0f, 2.6666667f, 1.0f, 1.3333334f, 0.5f};
     uint32_t k;
@@ -799,10 +840,11 @@ static void arp_fire(int code)
         if (E.arp_rest) return;
         switch (E.arp_mode) {
         case 1: b = (int)(k % (uint32_t)L); break;                                    /* UP */
-        case 2: b = L - 1 - (int)(k % (uint32_t)L); break;                            /* DOWN */
+        case 2: b = L - 1 - (int)(k % (uint32_t)L); down = 1; break;                  /* DOWN */
         case 3: case 4: {                                                             /* UP-DOWN, DOWN-UP (the ends once) */
             int p = L > 1 ? 2 * L - 2 : 1, q = (int)(k % (uint32_t)p);
             b = q < L ? q : p - q;
+            down = E.arp_mode == 3 ? q >= L : q < L;                                  /* (v75: going down: the scale's descending notes) */
             if (E.arp_mode == 4) b = L - 1 - b;
             break;
         }
@@ -826,10 +868,15 @@ static void arp_fire(int code)
             float oct = E.arp_spice > 0.0f && rndu() < E.arp_spice * 0.25f ? 12.0f : 0.0f;
             for (j = 0; j < V; j++) { int ix = b + j; E.arp_grp[j] = s[ix & 3] + 12.0f * (float)(ix >> 2) + oct; }
         }
+        if (down)                                                                     /* v75: the scale's descending notes (Rast's 7th, Ussak's 6th ...) */
+            for (j = 0; j < V; j++) {
+                int r = (int)(E.arp_grp[j] + 0.5f), pc = ((r - sc_key) % 12 + 12) % 12;
+                E.arp_grp[j] += (float)sc_dn[pc] * 0.01f;
+            }
         E.arp_n = (uint8_t)V;
     } else if (E.arp_rest) return;
     V = E.arp_n;
-    comp = V == 1 ? 2.0f : V == 2 ? 1.4f : V == 3 ? 1.15f : 1.0f;
+    comp = (V == 1 ? 2.0f : V == 2 ? 1.4f : V == 3 ? 1.15f : 1.0f) * 0.7f;   /* v76: 30 % quieter (the arpeggio was louder than the chords, the bass and the drums) */
     for (j = 0; j < 4; j++) {
         voice_t *v = &E.v[j];
         if (j < V) { v->m = v->target = E.arp_grp[j]; v->inc = 0.0f; E.ag[j] = comp; }
@@ -1671,6 +1718,20 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                     bass = o * amp * E.blevel * 0.75f;
                 }
                 y = (sum * lvl * E.e * fade) * E.syn_g;      /* the synth only: the bass and the drums skip the effects */
+                if (E.dr_t > 0.0f || E.dr_g > 1e-5f) {       /* v75: the drone: a root, its octave and a fifth, each a sine with two soft harmonics */
+                    float dv = 0.0f;
+                    int dk;
+                    E.dr_g += (E.dr_t - E.dr_g) * 0.0003f;
+                    for (dk = 0; dk < 3; dk++) {
+                        float ph, p2, p3;
+                        if (E.dr_inc[dk] <= 0.0f) continue;
+                        ph = E.dr_ph[dk] + E.dr_inc[dk]; if (ph >= 1.0f) ph -= 1.0f; E.dr_ph[dk] = ph;
+                        p2 = ph + ph; if (p2 >= 1.0f) p2 -= 1.0f;
+                        p3 = ph * 3.0f; p3 -= (float)(int)p3;
+                        dv += (fm_sin_turns(ph) + 0.45f * fm_sin_turns(p2) + 0.2f * fm_sin_turns(p3)) * (dk == 1 ? 0.5f : 1.0f);
+                    }
+                    y += dv * E.dr_g;
+                }
                 if (E.trem > 0.001f) {          /* phaser (the TREMOLO knob): depth and resonance */
                     float x = y + ph_fb * E.ph_last, a;
                     int k;

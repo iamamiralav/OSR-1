@@ -44,6 +44,11 @@ jobs:
           build/host/blop_host tests/octave_follow.txt build/host
           build/host/blop_host tests/drum_triplets.txt build/host
           build/host/blop_host tests/bass_triplets.txt build/host
+          build/host/blop_host tests/orange_preset.txt build/host
+          build/host/blop_host tests/maqam_scales.txt build/host
+          build/host/blop_host tests/maqam_micro.txt build/host
+          build/host/blop_host tests/maqam_song.txt build/host
+          build/host/blop_host tests/maqam_bend.txt build/host
 
       - name: JieLi toolchain
         run: fm1-base/tools/get_toolchain.sh "$HOME/.jieli"

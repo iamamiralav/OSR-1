@@ -1,5 +1,24 @@
 # What changed since Blop 1.1.0
 
+## Later additions (v72 to v79)
+
+The full version-by-version log is in [VERSIONS.md](VERSIONS.md); the scales are in [SCALES.md](SCALES.md).
+
+- **A second synth follows your songs (v72, v73):** each song stores a preset number for a FMini-1 (or any synth that takes
+  bank select CC 32 and a program change on channel 1). **HOME + PRESET** picks it (the screen shows `ORANGE 008` and the
+  preset's name, and the synth switches at once), **HOME + SELECT** jumps by category, SAVE + a song key stores it. Loading
+  a song sends the bank and program over USB. Songs stored before keep working and send nothing until stored again.
+- **Middle Eastern scales (v74):** HIJAZ, HIJAZ 6TH, HITZASKIAR, USSAK, BAYATI, SHUR, RAST, OUSAK, then NAHAWAND and SABA (v75)
+  after LOCRIAN in the SCALE list. MIDI CC 89 now spans 18 scale positions instead of 8.
+- **Microtones and the SCALE page (v75, v78):** press SCL twice. PLAY (chords or notes), MICRO (off by default), DRONE and its
+  level. The arpeggiator uses a scale's descending notes when it goes down. See [SCALES.md](SCALES.md).
+- **Levels (v76):** the arpeggio is 30 % quieter and PLAY = NOTES is half the synth level.
+- **The scale page is kept in each song (v77):** PLAY, MICRO, DRONE and its level.
+- **A pitch bend for single microtone notes (v79):** with PLAY = NOTES and MICRO on, the cents go out as a pitch bend
+  (+-2 semitones) on channel 1.
+- **Tests:** `orange_preset`, `maqam_scales`, `maqam_micro`, `maqam_song` and `maqam_bend` join the others in
+  `tools/build_mac.sh` and the workflow. The song store has a new format ("SLT7"); songs of every older version are read and kept.
+
 ## Later additions (v64 to v71)
 
 The full version-by-version log is in [VERSIONS.md](VERSIONS.md).

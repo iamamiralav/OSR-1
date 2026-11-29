@@ -42,6 +42,11 @@ docker run --rm --platform linux/amd64 \
         build/host/blop_host tests/octave_follow.txt build/host > build/host/octave_follow.log
         build/host/blop_host tests/drum_triplets.txt build/host > build/host/drum_triplets.log
         build/host/blop_host tests/bass_triplets.txt build/host > build/host/bass_triplets.log
+        build/host/blop_host tests/orange_preset.txt build/host > build/host/orange_preset.log
+        build/host/blop_host tests/maqam_scales.txt build/host > build/host/maqam_scales.log
+        build/host/blop_host tests/maqam_micro.txt build/host > build/host/maqam_micro.log
+        build/host/blop_host tests/maqam_song.txt build/host > build/host/maqam_song.log
+        build/host/blop_host tests/maqam_bend.txt build/host > build/host/maqam_bend.log
         echo "simulator tests: ok"
         if [ -f .my_setup.h.aside ]; then mv .my_setup.h.aside my_setup.h; trap - EXIT; echo "my_setup.h: in"; fi
         python3 fm1-base/tools/build.py .'

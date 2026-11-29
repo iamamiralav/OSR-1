@@ -97,6 +97,9 @@ void eng_fx(float reverb, float delay, float trem, float chorus);
  * accent 0..100 (how much softer the notes between the accents are); spice 0..100 (random rests and octave jumps). It plays the chord's notes on the step grid in place of the chord's rhythm */
 void eng_arp(int mode, int rate, int range, int gate, int voices, int pattern, int accent, int spice);
 void eng_midi_mode(int mode);
+void eng_scale(int key, const int8_t dn[12]);   /* v75: cents a note moves when an arpeggio goes down (by semitone above the key) */
+void eng_midi_bend(int on);   /* v79: send each note's cents as a pitch bend (single notes with microtones), centre it when off */
+void eng_drone(float root, int mode, float level);   /* v75: 0 off, 1 root, 2 root + fifth, 3 root + fourth */
 void eng_fx2(float rotary, float chorus2, float plate, float hall);
 /* 0..1: the sound as heard from outside the room (muffled, quieter) */
 void eng_muffle(float m);
