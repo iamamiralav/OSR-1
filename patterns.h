@@ -4,7 +4,7 @@
 #pragma once
 
 /* 16 steps: X accent, x soft, o open hi-hat (hat row only), . rest. Drums stay discreet: minimal patterns. */
-#define NDRUM 60
+#define NDRUM 112
 static const char *const DRUM_NAME[NDRUM] = {"KICK ONLY", "HOUSE", "TECHNO", "MINIMAL", "2-STEP", "BREAK",
                                              "HALF-TIME", "ELECTRO", "DUB", "BOSSA",
                                              "BOOM BAP", "TRAP", "REGGAE", "DISCO", "FUNK", "808 BOUNCE",
@@ -16,7 +16,25 @@ static const char *const DRUM_NAME[NDRUM] = {"KICK ONLY", "HOUSE", "TECHNO", "MI
                                              "REGGAETON", "DNB", "JUNGLE", "FOOTWORK", "DUBSTEP", "LAID BACK",
                                              "CUMBIA", "AFROBEAT", "BOOGIE", "ELECTRO BREAK", "NEW JACK", "GABBER",
                                              "PSY TRANCE", "TECHNO TOMS", "DEEP HOUSE", "AFRO HOUSE", "AMEN BREAK",
-                                             "SKA", "BALLAD", "MARCH"};
+                                             "SKA", "BALLAD", "MARCH",
+                                             "808 CLASSIC", "909 CLAP", "ELECTRO CLAP",
+                                             "HIPHOP CLAP", "TRAP ROLLS", "TOM FILL",
+                                             "TOM GROOVE", "TOM CALL", "CLAPS+TOMS",
+                                             "LATIN CLAP", "ROCK TOMS", "SHUFFLE BEAT",
+                                             "GARAGE 2", "BREAKBEAT 2", "ELEC BOUNCE",
+                                             "CLICKS", "DISCO CLAP", "FUNK GHOSTS",
+                                             "HALF CLAP", "DNB ROLLER", "DUBSTEP CLAP",
+                                             "TECHNO CLAP", "ROCKSTEADY", "OFFBEAT TOMS",
+                                             "SNARE BUILD", "CLAP ROLL",
+                                             "BLUES SHUFFLE", "TRAP TRIPLET", "SLOW 12/8",
+                                             "TRIPLET HOUSE", "TRIPLET 808", "TECHNO ROLL",
+                                             "TRIPLET TOMS", "BEMBE 12/8", "AFRO 6/8",
+                                             "TRIPLET FUNK", "DOO-WOP", "DUB TRIPLET",
+                                             "HALFTIME SHUF", "TRIPLET CLAPS",
+                                             "6/8 ROCK", "6/8 FOLK", "6/8 BALLAD",
+                                             "6/8 TOMS", "6/8 MARCH", "6/8 FUNK",
+                                             "6/8 BALLAD DH", "6/8 ROCK DH", "SHUFFLE DH",
+                                             "TRAP DH", "HOUSE DH", "LO-FI DH"};
 /* k kick, h hi-hat (o: open), r rim, then the second page's voices: s snare, c clap, t tom (X: higher), b cowbell
  * (a missing row: that voice does not play) */
 static const struct { const char *k, *h, *r, *s, *c, *t, *b; } DRUM_DEF[NDRUM] = {
@@ -92,6 +110,58 @@ static const struct { const char *k, *h, *r, *s, *c, *t, *b; } DRUM_DEF[NDRUM] =
     {"X...X...X...X...", "..X...X...X...X.", "................", "....x.......x..."},                  /* ska */
     {"X.......X.......", "x.......x.......", "....x.......x..."},                                       /* ballad */
     {"X.......X.......", "................", "................", "X.x.X.x.X.x.X.x."},                  /* march */
+    {"X..X..X...X.X...", "x.x.x.x.x.x.x.x.", "................", "....X.......X...", "....x.......x...", "................", "................"},   /* 808 classic */
+    {"X...X...X...X...", "..o...o...o...o.", "................", "................", "....X.......X...", "................", "................"},   /* 909 clap */
+    {"X.....X..X......", "x.x.x.x.x.x.x.x.", "................", "....X.......X...", "....X.......X.x.", "................", "................"},   /* electro clap */
+    {"X..X..x...X.....", "x.x.x.x.x.x.x.xx", "................", "....X.......X...", "........X.......", "................", "................"},   /* hiphop clap */
+    {"X.....X...X.....", "x.xxx.x.x.xxxxxx", "................", "................", "........X.......", "................", "................"},   /* trap rolls */
+    {"X...X...X.......", "x.x.x.x.x.......", "................", "................", "................", "..........x.xXxX", "................"},   /* tom fill */
+    {"X.....X.X.......", "x.x.x.x.x.x.x.x.", "................", "....X.......X...", "................", "..x.......x.x.xX", "................"},   /* tom groove */
+    {"X.......X.......", "x...x...x...x...", "................", "................", "....x.......x...", "x.x.X.x.x.x.X.x.", "................"},   /* tom call */
+    {"X...X...X...X...", "..x...x...x...x.", "................", "................", "....X.......X...", "..........x.X.xX", "................"},   /* claps+toms */
+    {"X..x..X..x..X...", "x.x.x.x.x.x.x.x.", "..x.x..x..x.x...", "................", "....x.......x...", "................", "x...x...x...x..."},   /* latin clap */
+    {"X.....X.X.......", "x.x.x.x.x.x.x.x.", "................", "....X.......X...", "................", "............xxXX", "................"},   /* rock toms */
+    {"X.....x...X.....", "x.xx.xx.xx.xx.xx", "................", "....X.......X..x", "................", "................", "................"},   /* shuffle beat */
+    {"X.....X...X..X..", "..x...x...x...x.", "....x..x....x...", "................", "....X.......X.x.", "................", "................"},   /* garage 2 */
+    {"X.X.......X..X..", "x.x.x.x.x.x.x.x.", "................", "....X..x.x..X...", "................", "................", "................"},   /* breakbeat 2 */
+    {"X..X..X...X..X..", "x...x...x...x...", "................", ".......X.......X", "....X.......X...", "................", "..x...x...x...x."},   /* elec bounce */
+    {"X.......X.......", "................", "x.x..x.x..x.x..x", "................", "........x.......", "................", "................"},   /* clicks */
+    {"X...X...X...X...", "..X...X...X...X.", "................", "................", "....X.......X...", "................", "x.x.x.x.x.x.x.x."},   /* disco clap */
+    {"X..x..X...x.X...", "XxxxXxxxXxxxXxxx", "................", "....X..x.x..X..x", "................", "................", "................"},   /* funk ghosts */
+    {"X.........X.....", "x...x...x...x...", "................", "........x.......", "........X.......", "................", "................"},   /* half clap */
+    {"X.........X.....", "x.x.x.x.x.x.x.xx", "................", "....X.......X..x", "................", "................", "................"},   /* dnb roller */
+    {"X.......X.......", "x...x...x...x...", "................", "........X.......", "........X.......", "................", "................"},   /* dubstep clap */
+    {"X...X...X...X...", "..x...x...x...x.", "x.x.x.x.x.x.x.x.", "................", "....x.......x...", "................", "................"},   /* techno clap */
+    {"........X.......", "x.x.x.x.x.x.x.x.", "........x.......", "........X.......", "................", "................", "................"},   /* rocksteady */
+    {"X.......X.......", "x.x.x.x.x.x.x.x.", "................", "................", "........x.......", "..x...X...x...X.", "................"},   /* offbeat toms */
+    {"X...X...X...X...", "x.x.x.x.x.x.x.x.", "................", "........x.x.xXxX", "................", "................", "................"},   /* snare build */
+    {"X.......X.......", "..x...x...x...x.", "................", "................", "..........x.xXxX", "................", "................"},   /* clap roll */
+    {"X.....X.....", "x.xx.xx.xx.x", "............", "...X.....X..", "............", "............", "............"},   /* blues shuffle (triplets: 12 ticks a bar) */
+    {"X.....X..X..", "XxxXxxXxxXxx", "............", "............", "......X.....", "............", "............"},   /* trap triplet (triplets: 12 ticks a bar) */
+    {"X.....X.....", "x.xx.xx.xx.x", "............", "...X.....X..", "............", "............", "............"},   /* slow 12/8 (triplets: 12 ticks a bar) */
+    {"X..X..X..X..", "..x..x..x..x", "............", "............", "...X.....X..", "............", "............"},   /* triplet house (triplets: 12 ticks a bar) */
+    {"X..X..X.....", "xxxxxxxxxxxx", "............", "......X.....", "......x.....", "............", "............"},   /* triplet 808 (triplets: 12 ticks a bar) */
+    {"X..X..X..X..", "xxXxxXxxXxxX", "............", "............", "...x.....x..", "............", "............"},   /* techno roll (triplets: 12 ticks a bar) */
+    {"X.....X.....", "x..x..x..x..", "............", "...X.....X..", "............", "x.xX.xX.xX.x", "............"},   /* triplet toms (triplets: 12 ticks a bar) */
+    {"X..X..X..X..", "x..x..x..x..", "..x.x..x.x.x", "............", "............", "............", "x.x.xx.x.x.x"},   /* bembe 12/8 (triplets: 12 ticks a bar) */
+    {"X..X.....X..", "x.xx.xx.xx.x", "............", "............", "...x.....x..", "..x.....x...", "x.x.xx.x.x.x"},   /* afro 6/8 (triplets: 12 ticks a bar) */
+    {"X..x..X..x..", "XxxXxxXxxXxx", "............", "...X..x..X..", "............", "............", "............"},   /* triplet funk (triplets: 12 ticks a bar) */
+    {"X..X..X..X..", "...x.xx..x..", "............", "...X.....X..", "............", "............", "............"},   /* doo-wop (triplets: 12 ticks a bar) */
+    {"X.....X.....", "..x.....x...", "x..x.....x..", "......X.....", "............", "............", "............"},   /* dub triplet (triplets: 12 ticks a bar) */
+    {"X.........X.", "x.xx.xx.xx.x", "............", "......X.....", "......x..x..", "............", "............"},   /* halftime shuf (triplets: 12 ticks a bar) */
+    {"X..X..X..X..", "..x..x..x..x", "............", "............", "...X..x..X..", "............", "............"},   /* triplet claps (triplets: 12 ticks a bar) */
+    {"X.....X.....", "xxxxxxxxxxxx", "............", "...X.....X..", "............", "............", "............"},   /* 6/8 rock (triplets: 12 ticks a bar) */
+    {"X..X..X..X..", "...x.....x..", "..x...x...x.", "............", "............", "............", "............"},   /* 6/8 folk (triplets: 12 ticks a bar) */
+    {"X.....X.....", "x..x..x..x..", "..x.....x...", "...X.....X..", "............", "............", "............"},   /* 6/8 ballad (triplets: 12 ticks a bar) */
+    {"X.....X.....", "x..x..x..x..", "............", "............", "............", "..x.xX..x.xX", "............"},   /* 6/8 toms (triplets: 12 ticks a bar) */
+    {"X.....X.....", "............", "............", "X.xX.xX.xX.x", "............", "............", "............"},   /* 6/8 march (triplets: 12 ticks a bar) */
+    {"X..x..X..x..", "xxxxxxxxxxxx", "............", "...X..x..X..", "...x.....x..", "............", "............"},   /* 6/8 funk (triplets: 12 ticks a bar) */
+    {"X.....X.....", "d..d..d..d..", "..x.....x...", "...X.....X..", "............", "............", "............"},   /* 6/8 ballad dh (triplets: 12 ticks a bar; d: a double hi-hat) */
+    {"X.....X.....", "dxxdxxdxxdxx", "............", "...X.....X..", "............", "............", "............"},   /* 6/8 rock dh (triplets: 12 ticks a bar; d: a double hi-hat) */
+    {"X.....X.....", "d.xd.xd.xd.x", "............", "...X.....X..", "............", "............", "............"},   /* shuffle dh (triplets: 12 ticks a bar; d: a double hi-hat) */
+    {"X.....X...X.....", "x.xdx.xdx.xdx.dd", "................", "................", "........X.......", "................", "................"},   /* trap dh (d: a double hi-hat) */
+    {"X...X...X...X...", "..d...d...d...d.", "................", "................", "....X.......X...", "................", "................"},   /* house dh (d: a double hi-hat) */
+    {"X.....x..x......", "x.d.x.d.x.d.x.d.", "................", "....X.......X...", "................", "................", "................"},   /* lo-fi dh (d: a double hi-hat) */
 };
 
 /* the alternative kits of DRUMS 2's KIT knob (and the new patterns' own): kick (base Hz, sweep Hz, pitch drop s, body s,
@@ -217,6 +287,58 @@ static const kit_t DRUM_KIT[NDRUM] = {
     KIT_ACOUSTIC,   /* ska */
     KIT_SOFT,   /* ballad */
     KIT_ACOUSTIC,   /* march */
+    KIT_808,   /* 808 classic */
+    KIT_909,   /* 909 clap */
+    KIT_808,   /* electro clap */
+    KIT_LOFI,   /* hiphop clap */
+    KIT_808,   /* trap rolls */
+    KIT_ACOUSTIC,   /* tom fill */
+    KIT_ACOUSTIC,   /* tom groove */
+    KIT_TRIBAL,   /* tom call */
+    KIT_909,   /* claps+toms */
+    KIT_TRIBAL,   /* latin clap */
+    KIT_ACOUSTIC,   /* rock toms */
+    KIT_ACOUSTIC,   /* shuffle beat */
+    KIT_TIGHT,   /* garage 2 */
+    KIT_ACOUSTIC,   /* breakbeat 2 */
+    KIT_808,   /* elec bounce */
+    KIT_TIGHT,   /* clicks */
+    KIT_909,   /* disco clap */
+    KIT_ACOUSTIC,   /* funk ghosts */
+    KIT_BIGROOM,   /* half clap */
+    KIT_TIGHT,   /* dnb roller */
+    KIT_BIGROOM,   /* dubstep clap */
+    KIT_INDUSTRIAL,   /* techno clap */
+    KIT_SOFT,   /* rocksteady */
+    KIT_TRIBAL,   /* offbeat toms */
+    KIT_ACOUSTIC,   /* snare build */
+    KIT_909,   /* clap roll */
+    KIT_ACOUSTIC,   /* blues shuffle */
+    KIT_808,   /* trap triplet */
+    KIT_SOFT,   /* slow 12/8 */
+    KIT_909,   /* triplet house */
+    KIT_808,   /* triplet 808 */
+    KIT_INDUSTRIAL,   /* techno roll */
+    KIT_TRIBAL,   /* triplet toms */
+    KIT_TRIBAL,   /* bembe 12/8 */
+    KIT_TRIBAL,   /* afro 6/8 */
+    KIT_ACOUSTIC,   /* triplet funk */
+    KIT_SOFT,   /* doo-wop */
+    KIT_SOFT,   /* dub triplet */
+    KIT_ACOUSTIC,   /* halftime shuf */
+    KIT_808,   /* triplet claps */
+    KIT_ACOUSTIC,   /* 6/8 rock */
+    KIT_SOFT,   /* 6/8 folk */
+    KIT_SOFT,   /* 6/8 ballad */
+    KIT_TRIBAL,   /* 6/8 toms */
+    KIT_ACOUSTIC,   /* 6/8 march */
+    KIT_909,   /* 6/8 funk */
+    KIT_SOFT,   /* 6/8 ballad dh */
+    KIT_ACOUSTIC,   /* 6/8 rock dh */
+    KIT_ACOUSTIC,   /* shuffle dh */
+    KIT_808,   /* trap dh */
+    KIT_909,   /* house dh */
+    KIT_LOFI,   /* lo-fi dh */
 };
 
 static const char *const BASS_NAME[NBASS_SOUND] = {"OFF", "SUB", "ROUND", "ACID", "REESE", "PLUCK", "FM",
@@ -233,7 +355,9 @@ static const char *const MOTIF_NAME[NMOTIF] = {"FOLLOW", "HOLD", "OFFBEAT", "OCT
                                                "POST PUNK", "HOOK A", "HOOK B", "LEGATO 8THS", "GOTH RUN",
                                                "MOTOWN", "BLUES WALK", "SKA WALK", "DEMBOW", "HALF STEP", "GARAGE",
                                                "AFROBEAT", "ARP UP", "PEDAL", "BOOM BAP", "ROOTS", "TUMBAO",
-                                               "BOSSA 2", "ELECTRO", "STADIUM", "SYNC 16"};
+                                               "BOSSA 2", "ELECTRO", "STADIUM", "SYNC 16",
+                                               "SHUFFLE", "12/8 WALK", "6/8 PULSE", "6/8 ROLL", "TRIPLET ACID", "AFRO 6/8",
+                                               "TRIPLET OCT", "DOO-WOP"};
 
 #define NCREATURE 8
 static const char *const CREATURE_NAME[NCREATURE] = {"PUFFER", "SUNFISH", "JELLY", "STARFISH", "OCTOPUS", "SEAHORSE",

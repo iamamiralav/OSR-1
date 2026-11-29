@@ -1,0 +1,17 @@
+# v67: the chords follow the keys up to four octaves beyond the panel (it stopped at two): a MIDI note far above the panel's keys,
+# with OCT+ twice on top, still goes up. MIDI out (whole notes, channel 1) shows the pitch.
+wait 600
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+expect octave 2
+out
+midi TRS 90 6C 7F
+wait 500
+expect shift 24
+expect_out USB 90 71 7F
+expect_out USB 90 7D 7F
+expect_no_out USB 90 65 7F
+midi TRS 80 6C 00
+wait 300

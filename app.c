@@ -264,7 +264,7 @@ static chord_t build_chord(int key)
         c.root = (set.key + semi) % 12;
         c.bass_off = 0;
         c.oct = oct;
-        c.shift = clamp(set.octave * 12 + key_shift, -24, 24);
+        c.shift = clamp(set.octave * 12 + key_shift, -48, 48);   /* v67: four octaves either way (was two: a MIDI keyboard's octave buttons and OCT+ ran into it, and the chords stopped following the keys) */
         if (sus_now) apply_sus(&c);
         return c;
     }
@@ -278,7 +278,7 @@ static chord_t build_chord(int key)
     c.n = quality_ivs(d->q, set.rich, c.iv);
     c.bass_off = 0;
     c.oct = oct;
-    c.shift = clamp(set.octave * 12 + key_shift, -24, 24);
+    c.shift = clamp(set.octave * 12 + key_shift, -48, 48);   /* v67: four octaves either way (was two: a MIDI keyboard's octave buttons and OCT+ ran into it, and the chords stopped following the keys) */
     if (sus_now) apply_sus(&c);
     return c;
 }
@@ -538,21 +538,25 @@ static void send_groove(void)
     eng_groove((float)set.swing * 0.01f, ((float)set.dens - 50.0f) * 0.02f, (float)set.gate * 0.01f,
                (float)set.strum * 0.01f);
 }
-static float drum_v(char c) { return c == 'X' ? 1.0f : (c == 'x' || c == 'o') ? 0.6f : 0.0f; }
+static float drum_v(char c) { return c == 'X' ? 1.0f : (c == 'x' || c == 'o' || c == 'd') ? 0.6f : 0.0f; }   /* (d: a double hi-hat, v69) */
 static float drum_row(const char *row, int i) { return row ? drum_v(row[i]) : 0.0f; }   /* (no row: that voice rests) */
 static void send_drums(void)
 {
     drums_t d;
-    int i;
+    int i, n = 0;
+    while (n < 16 && DRUM_DEF[set.dpat].k[n]) n++;
+    d.trip = n == 12;                       /* v68: a row of 12 is a triplet pattern (three ticks to the beat) */
     for (i = 0; i < 16; i++) {
-        d.k[i] = drum_v(DRUM_DEF[set.dpat].k[i]);
-        d.h[i] = drum_v(DRUM_DEF[set.dpat].h[i]);
-        d.r[i] = drum_v(DRUM_DEF[set.dpat].r[i]);
-        d.open[i] = DRUM_DEF[set.dpat].h[i] == 'o';
-        d.s[i] = drum_row(DRUM_DEF[set.dpat].s, i);
-        d.c[i] = drum_row(DRUM_DEF[set.dpat].c, i);
-        d.t[i] = drum_row(DRUM_DEF[set.dpat].t, i);
-        d.b[i] = drum_row(DRUM_DEF[set.dpat].b, i);
+        int on = i < n;                     /* (a row is only as long as its pattern) */
+        d.k[i] = on ? drum_v(DRUM_DEF[set.dpat].k[i]) : 0.0f;
+        d.h[i] = on ? drum_v(DRUM_DEF[set.dpat].h[i]) : 0.0f;
+        d.r[i] = on ? drum_v(DRUM_DEF[set.dpat].r[i]) : 0.0f;
+        d.open[i] = on && DRUM_DEF[set.dpat].h[i] == 'o';
+        d.hh2[i] = on && DRUM_DEF[set.dpat].h[i] == 'd';
+        d.s[i] = on ? drum_row(DRUM_DEF[set.dpat].s, i) : 0.0f;
+        d.c[i] = on ? drum_row(DRUM_DEF[set.dpat].c, i) : 0.0f;
+        d.t[i] = on ? drum_row(DRUM_DEF[set.dpat].t, i) : 0.0f;
+        d.b[i] = on ? drum_row(DRUM_DEF[set.dpat].b, i) : 0.0f;
     }
     d.kit = set.dkit && set.dkit < NKIT ? DRUM_KIT_ALT[set.dkit - 1] : DRUM_KIT[set.dpat];   /* KIT: one kit for every pattern */
     {   /* the main page's DRUMS is the kit's master level */
@@ -692,14 +696,14 @@ static void rechord(void)
 }
 
 /* ------------------------------------------------------------------ pages --- */
-enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, PG_ARP, PG_ARP2, NPAGE };
+enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, PG_ARP, PG_ARP2, PG_MAIN2, NPAGE };
 static const char *const PAGE_NAME[NPAGE] = {"MAIN", "FX", "CHORDS", "GROOVE", "BASS", "DECOR", "DRUMS", "SEQ", "MIXER",
-                                             "DRUMS 2", "FX 2", "ARP", "ARP 2"};
+                                             "DRUMS 2", "FX 2", "ARP", "ARP 2", "MAIN 2"};
 /* v62: ARP is the arpeggiator (its second page on the next press), EDIT the mixer, then the creature; FX and GLO their second pages on the next press */
-static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_EDIT, B_GLO, B_FX, B_ARP, B_ARP};
+static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_EDIT, B_GLO, B_FX, B_ARP, B_ARP, 0xFF};
 static const uint8_t PAGE_RGB[NPAGE][3] = {{255, 150, 220}, {190, 150, 255}, {120, 230, 255}, {255, 214, 110},
                                           {140, 240, 150}, {235, 235, 240}, {255, 140, 100}, {200, 255, 120},
-                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}, {120, 255, 200}, {120, 255, 200}};
+                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}, {120, 255, 200}, {120, 255, 200}, {255, 150, 220}};
 
 enum { KD_PCT, KD_OFF, KD_GLIDE, KD_BPM, KD_BIP, KD_LIST, KD_JUNO, KD_TR, KD_SOUND };
 enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND, G_RHYTHM, G_ARP };
@@ -738,6 +742,8 @@ static const kdef_t KD[NPAGE][4] = {
      {"RANGE", &arp_cfg[2], 1, 4, KD_LIST, G_ARP, ARP_RANGE_NAME}, {"GATE", &arp_cfg[3], 0, 100, KD_PCT, G_ARP, 0}},
     {{"PATTERN", &arp_cfg[5], 0, 9, KD_LIST, G_ARP, ARP_PAT_NAME}, {"ACCENT", &arp_cfg[6], 0, 100, KD_OFF, G_ARP, 0},
      {"VOICES", &arp_cfg[4], 1, 4, KD_LIST, G_ARP, ARP_VOX_NAME}, {"SPICE", &arp_cfg[7], 0, 100, KD_OFF, G_ARP, 0}},
+    {{"RHYTHM", &set.rhythm, 0, NRHYTHM - 1, KD_LIST, G_RHYTHM, RHYTHM_NAME}, {"STRUM", &set.strum, 0, 100, KD_OFF, G_GROOVE, 0},
+     {"DENSITY", &set.dens, 0, 100, KD_BIP, G_GROOVE, 0}, {"SWING", &set.swing, 0, 100, KD_OFF, G_GROOVE, 0}},   /* v66: the synth's rhythm (the drums are on the GLO pages) */
 };
 
 static int settings_ok(void)
@@ -969,8 +975,10 @@ static void encoder(int k, int32_t e)
         break;
     case EN_ALGO:
         if ((ui.btn >> B_HOME) & 1u) {          /* v63: HOME + ALGORITHM: the other page of rhythms (the same place on it) */
-            ui.home_long = 1;
-            set.rhythm ^= 16u;
+            ui.home_long = 1; ui.help = 0; ui.help_drawn = 0;     /* (a HOME held long shows the help: this turn is not asking for it) */
+            if (e > 0 && set.rhythm < 16u) set.rhythm |= 16u;        /* v65: clockwise = page 2, counter-clockwise = page 1 (a turn sends several detents: a toggle came back to where it began) */
+            else if (e < 0 && set.rhythm >= 16u) set.rhythm &= 15u;
+            else break;
             app_say(set.rhythm >= 16u ? "RHYTHMS PAGE 2" : "RHYTHMS PAGE 1", set.rhythm ? RHYTHM_NAME[set.rhythm] : "OFF");
         } else {                                /* ALGORITHM: round the page the rhythm is on (16 each) */
             uint8_t base = (uint8_t)(set.rhythm & 16u), r = (uint8_t)(set.rhythm & 15u);
@@ -1010,6 +1018,7 @@ static void button(int k)
 {
     char t[8];
     int p;
+    if (k != B_HOME && ((ui.btn >> B_HOME) & 1u)) ui.home_long = 1;     /* v64: a button pressed with HOME held is a combo: HOME's release then does nothing (it would open MAIN 2) */
     {   /* hold FX + SCL: the creature's tricks come back on ARP (lamp), SEQ (pirouette), PLAY (picture only), REC (food) */
         uint32_t held = ui.btn | btn_now;
         int both = ((held >> B_FX) & 1u) && ((held >> B_SEL) & 1u);
@@ -1611,7 +1620,7 @@ static void input(void)
         if (ui.reset_at) ui.help = 0;
     } else if ((ui.btn >> B_HOME) & 1u) {
         if (ui.home_long) { ui.help = 0; ui.help_drawn = 0; }
-        else if (set.page != PG_MAIN) { set.page = PG_MAIN; dirty(); }
+        else { set.page = set.page == PG_MAIN ? PG_MAIN2 : PG_MAIN; dirty(); }   /* v64: HOME again on the main page: MAIN 2 (rhythm, drums, beat, kit) */
     }
     for (k = 0; k < NE; k++)
         if ((e = plat_enc((int)k)) != 0)
@@ -1636,7 +1645,8 @@ static void input(void)
         lit_keys &= ~(1u << (uint32_t)ui.ban_key);
         if ((now / 120u) % 2u) lit_keys |= 1u << (uint32_t)ui.ban_key;
     }
-    if (set.page != PG_MAIN) lit_btn |= 1u << PAGE_BTN[set.page];
+    if (set.page != PG_MAIN && PAGE_BTN[set.page] != 0xFF) lit_btn |= 1u << PAGE_BTN[set.page];   /* (MAIN 2: HOME is not a page button) */
+    if (set.page == PG_MAIN2) lit_btn |= 1u << B_HOME;
     if (ui.bowl) lit_btn |= 1u << B_SAVE;
     if (ui.dark) lit_btn |= 1u << B_ARP;
     if (seq_play) lit_btn |= LED_PLAY_GREEN;                     /* the loop plays */

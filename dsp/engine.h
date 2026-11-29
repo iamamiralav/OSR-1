@@ -52,6 +52,8 @@ typedef struct {                       /* a drum pattern: velocities per step (0
     float k[16], h[16], r[16];
     float s[16], c[16], t[16], b[16];  /* snare, clap, tom, cowbell */
     uint8_t open[16];                  /* the hi-hat rings longer on these steps */
+    uint8_t hh2[16];                   /* v69: a double hi-hat on these ticks: the hat again half a tick later */
+    uint8_t trip;                      /* v68: 1 = a triplet pattern: 12 ticks a bar in the first 12 entries of each row (three to the beat) */
     kit_t kit;
 } drums_t;
 
@@ -70,6 +72,8 @@ enum { MOTIF_SUIT, MOTIF_TENUE, MOTIF_CONTRE, MOTIF_OCTAVES, MOTIF_UN, MOTIF_GAL
        MOTIF_POSTPUNK, MOTIF_HOOKA, MOTIF_HOOKB, MOTIF_LEGATO8, MOTIF_GOTHRUN,
        MOTIF_MOTOWN, MOTIF_BLUESWALK, MOTIF_SKAWALK, MOTIF_DEMBOW, MOTIF_HALFSTEP, MOTIF_GARAGE, MOTIF_AFRO, MOTIF_ARPUP,
        MOTIF_PEDAL, MOTIF_BOOMBAP, MOTIF_ROOTS, MOTIF_TUMBAO, MOTIF_BOSSA2, MOTIF_ELECTRO, MOTIF_STADIUM, MOTIF_SYNC16,
+       /* v69: triplet riffs (12 ticks a bar, three to the beat; their strings in engine.c are 12 long) */
+       MOTIF_T_SHUFFLE, MOTIF_T_WALK128, MOTIF_T_PULSE68, MOTIF_T_ROLL68, MOTIF_T_ACID, MOTIF_T_AFRO68, MOTIF_T_OCT, MOTIF_T_DOOWOP,
        NMOTIF };
 
 void eng_init(void);

@@ -33,13 +33,13 @@ Everything is documented in English:
 
 - **Chord grids:** 38 grids of 8 + 5 chords; a scale mode (MAJOR, MINOR, DORIAN, MIXOLYDIAN, HARM MINOR, LYDIAN,
   LOCRIAN) where the white keys are the scale's seven chords on the song key; SUS2 / SUS4 for the next chord.
-- **Rhythms:** 32 chord rhythms in two pages (page 1 is the original 16; page 2 has the pads and 12 more).
+- **Rhythms:** 32 chord rhythms in two pages (page 1 is the original 16; page 2 has the pads and 12 more), and a MAIN 2 page (HOME on the main page) with the rhythm, strum, density and swing together.
 - **Arpeggiator:** 10 modes, 6 rates (triplets included), 1 to 4 octaves, gate, 10 rhythm patterns, accent, mono or
   poly (2 to 4 voices), random rests and octave jumps. Each song keeps its own arpeggiator settings.
-- **Sounds:** 48 pad / key / pluck / analog sounds in 6 families. **Bass:** 30 sounds and 45 riffs. **Drums:** 60
-  patterns, 10 kits, and a sidechain that pumps the chords.
+- **Sounds:** 64 sounds in 8 families (pads, keys, plucks, analog, dark wave, **ARP** plucks and bells for the arpeggiator, and **SYNTHS** leads, stabs and pads). **Bass:** 30 sounds and 53 riffs, with triplet and 6/8 riffs. **Drums:** 112
+  patterns (triplet, 6/8 and double hi-hat patterns included), 10 kits, and a sidechain that pumps the chords.
 - **Looper and songs:** record a chord loop, store 12 songs (SAVE + a white key), back them up over USB.
-- **Effects:** tape echo, phaser, Juno chorus, cloud hall, rotary, chorus 2, plate and hall reverbs.
+- **Effects:** tape echo (synced to the tempo, with a little tape flutter), phaser, Juno chorus, cloud hall, rotary, chorus 2, plate and hall reverbs.
 - **MIDI:** a keyboard on the 1/8" MIDI IN jack plays the chords and its knobs change the settings; MIDI clock in
   (a host's tempo leads) and out; MIDI out over USB on separate channels (chord 1, bass 2, synth groove and arpeggio 3,
   drums 10); a foot controller for PLAY / STOP and songs.
@@ -56,7 +56,7 @@ One function per control, no shift key; a few hidden shortcuts need **HOME** hel
 | The 27 keys | Chords of the grid: same note name, same chord (C5 = the 8th chord). White keys are safe, black keys are spices. Below C4 an octave lower, above C5 an octave higher |
 | SELECT | Chord grid (38) |
 | ALGORITHM | Rhythm (32, two pages of 16). OFF: the chord sounds only while the key is down. Any rhythm: the chord keeps playing (latch); the same key again stops it. **HOME + ALGORITHM**: the other page of rhythms |
-| PRESET | Sound (48; the family is shown) |
+| PRESET | Sound (64 in 8 families; the family is shown) |
 | K1 / K2 / K3 / K4 | The four settings of the page on screen, always shown at the bottom. Main page: sound, cutoff, glide, note length |
 | FX | FX page (tape echo, phaser, Juno, cloud). Again: FX 2 (rotary, chorus, plate, hall) |
 | SCL | CHORDS page: key, voicing, richness, scale |
@@ -67,7 +67,7 @@ One function per control, no shift key; a few hidden shortcuts need **HOME** hel
 | ARP | ARP page: mode, rate, range, gate. Again: ARP 2 (pattern, accent, voices, spice) |
 | SEQ | SEQ page (the looper): length, sound, rhythm, strum |
 | (a page button, pressed again) | Its second page if it has one, then back to the main page |
-| HOME | Back to the main page. Held: the help screen |
+| HOME | Back to the main page; on the main page, MAIN 2 (rhythm, strum, density, swing); again, back. Held: the help screen |
 | SAVE | A step back: the creature in its bowl, the music heard from outside the room |
 | SAVE + a white key (C4 to G5) | Songs 1 to 12: hold the key 1.5 s to store the setup and its loop, tap it to load it |
 | REC / PLAY | Record a chord loop / play and stop it |
@@ -138,7 +138,7 @@ Locally (Linux x86-64):
     tools/build_web.sh                                   # the browser version (Zig)
 
 The tests are scripts for the simulator (`tests/*.txt`): `basic`, `midi_in`, `scale`, `sus`, `loadstop`, `foot`,
-`midi_out_channels`, `arp` and `rhythm_pages`.
+`midi_out_channels`, `arp`, `rhythm_pages`, `main2`, `octave_follow`, `drum_triplets` and `bass_triplets`.
 
 ## Files
 

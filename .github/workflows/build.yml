@@ -40,6 +40,10 @@ jobs:
           build/host/blop_host tests/midi_out_channels.txt build/host
           build/host/blop_host tests/arp.txt build/host
           build/host/blop_host tests/rhythm_pages.txt build/host
+          build/host/blop_host tests/main2.txt build/host
+          build/host/blop_host tests/octave_follow.txt build/host
+          build/host/blop_host tests/drum_triplets.txt build/host
+          build/host/blop_host tests/bass_triplets.txt build/host
 
       - name: JieLi toolchain
         run: fm1-base/tools/get_toolchain.sh "$HOME/.jieli"

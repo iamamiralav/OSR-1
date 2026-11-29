@@ -1,0 +1,55 @@
+# v64/v66: HOME on the main page opens MAIN 2 (K1 RHYTHM, K2 STRUM, K3 DENSITY, K4 SWING: the synth's rhythm); HOME again goes back.
+# From another page HOME goes to MAIN first. A HOME combo (HOME + a button) never changes the page.
+wait 600
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+expect page 5
+tap HOME
+wait 100
+expect page 0
+tap HOME
+wait 100
+expect page 13
+turn K1 3
+wait 100
+expect rhythm 3
+turn K1 14
+wait 100
+expect rhythm 17
+turn K2 5
+wait 100
+expect strum 27
+turn K3 -1
+wait 100
+expect dens 48
+tap HOME
+wait 100
+expect page 0
+press HOME
+wait 40
+turn ALGO 1
+wait 100
+release HOME
+wait 100
+expect page 0
+expect rhythm 17
+press HOME
+wait 40
+turn ALGO -1
+turn ALGO -1
+turn ALGO -1
+wait 100
+release HOME
+wait 100
+expect rhythm 1
+press HOME
+wait 40
+turn ALGO 1
+turn ALGO 1
+turn ALGO 1
+wait 100
+release HOME
+wait 100
+expect rhythm 17

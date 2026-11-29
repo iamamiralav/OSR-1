@@ -17,5 +17,5 @@ None so far. Every borrowing will be listed here: the project, the author, the l
 ## This fork
 
 The arpeggiator, the rhythm pages and pads, the MIDI out channels, the foot controller support, the per-song settings,
-the menu changes and the English documentation of versions v51 to v63 were added in the fork
+the menu changes and the English documentation of versions v51 to v71 were added in the fork
 [iamamiralav/OSR-1](https://github.com/iamamiralav/OSR-1), working with Claude (Anthropic).

@@ -1,0 +1,29 @@
+# v69: triplet bass riffs (12 ticks a bar). SHUFFLE (riff 45): notes on ticks 0 2 3 5 6 8 9 and an octave up on tick 11.
+# MIDI out state 8 (HOME + ENV once: whole notes + the bass groove) sends each bass note on channel 2.
+wait 600
+press HOME
+wait 40
+tap ENV
+wait 40
+release HOME
+wait 100
+expect mout 8
+tap LFO
+wait 60
+turn K3 45
+wait 150
+expect bmotif 45
+turn ALGO 3
+wait 60
+out
+key 9 down
+wait 30
+key 9 up
+wait 3500
+expect_out USB 91 26 7F
+expect_out USB 91 26 5A
+expect_out USB 91 32 5A
+key 9 down
+wait 30
+key 9 up
+wait 300

@@ -1,5 +1,26 @@
 # What changed since Blop 1.1.0
 
+## Later additions (v64 to v71)
+
+The full version-by-version log is in [VERSIONS.md](VERSIONS.md).
+
+- **MAIN 2 (v64, v66):** HOME on the main page opens a second main page: K1 RHYTHM (all 32 rhythms in one list), K2 STRUM,
+  K3 DENSITY, K4 SWING; HOME again goes back. A button pressed with HOME held is always a combo and never changes the page.
+- **HOME + ALGORITHM fixed for a real knob (v65):** one turn sends several detents. Clockwise now always goes to rhythm
+  page 2 and counter-clockwise to page 1.
+- **Drums:** 26 new patterns (v66) with claps, toms and drum-machine styles; **triplet patterns (v68)**: a pattern of 12 ticks
+  a bar, three to the beat, laid across the 16th steps, so MIDI clock and tempo lead them; **6/8 patterns (v69)**; **a double
+  hi-hat (v70)**: a `d` in a pattern's hat row plays the hat twice (6/8 BALLAD DH and five more). 112 drum patterns in all.
+- **Bass (v69):** 8 triplet and 6/8 riffs (SHUFFLE, 12/8 WALK, 6/8 PULSE, 6/8 ROLL, TRIPLET ACID, AFRO 6/8, TRIPLET OCT,
+  DOO-WOP): 53 riffs in all.
+- **Tape echo (v69):** a little more wow and a second, faster flutter, with no knob. The echo time was already synced to the BPM.
+- **The chords follow the keys up to four octaves (v67):** the octave shift was clamped to two octaves, so a MIDI keyboard's
+  high keys stopped rising when OCT+ or the keyboard's octave buttons were used too.
+- **16 new sounds (v71):** an **ARP** family (BELL ARP, GLASS PLUCK, RAIN ARP, SPARKLE ARP, WARM PLUCK, SOFT KEYS, MOOG
+  PLUCK, ACID ARP) and a **SYNTHS** family (BIG PULSE, HOOVER, OB STAB, SYNTHWAVE, TRANCE CHORD, ENSEMBLE, GLASS CHOIR,
+  WARM BLANKET): 64 sounds in 8 families, levels matched by measurement.
+- **Tests:** `main2`, `octave_follow`, `drum_triplets` and `bass_triplets` join the others in `tools/build_mac.sh` and the workflow.
+
 ## Later additions (v51 to v63)
 
 The full version-by-version log is in [VERSIONS.md](VERSIONS.md).

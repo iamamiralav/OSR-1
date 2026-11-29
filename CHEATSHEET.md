@@ -6,7 +6,7 @@
 | --- | --- |
 | **SELECT** | Chord grid (38). Used when SCALE = GRID |
 | **ALGORITHM** | Rhythm: 32 in **two pages of 16**. Turn = round the page you are on; **HOME + ALGORITHM** = the other page (the same place on it). OFF (page 1, first): the chord sounds only while the key is down. Any other rhythm, the **PADs** of page 2 included: the chord keeps playing (latch); the same key again stops it |
-| **PRESET** | Sound (48, in 6 families: PADS, KEYS, PLUCKS, EXPERIMENTAL, **ANALOG**: PWM STRINGS, SOFT BRASS, LADDER PAD, LADDER SWEEP, SUPER SAW, WARM POLY, DARK DRONE, DREAM PAD; **DARK WAVE**: COLD STRINGS, BLACK CHOIR, ICE PAD, FARFISA, SCREAM PAD, NIGHT DRIFT, GHOST ORGAN, STATIC WALL) |
+| **PRESET** | Sound (64, in 8 families: PADS, KEYS, PLUCKS, EXPERIMENTAL, **ANALOG**: PWM STRINGS, SOFT BRASS, LADDER PAD, LADDER SWEEP, SUPER SAW, WARM POLY, DARK DRONE, DREAM PAD; **DARK WAVE**: COLD STRINGS, BLACK CHOIR, ICE PAD, FARFISA, SCREAM PAD, NIGHT DRIFT, GHOST ORGAN, STATIC WALL; **ARP**: BELL ARP, GLASS PLUCK, RAIN ARP, SPARKLE ARP, WARM PLUCK, SOFT KEYS, MOOG PLUCK, ACID ARP; **SYNTHS**: BIG PULSE, HOOVER, OB STAB, SYNTHWAVE, TRANCE CHORD, ENSEMBLE, GLASS CHOIR, WARM BLANKET) |
 | **K1 – K4** | The 4 settings of the page on screen (shown at the bottom) |
 | **MASTER** | Volume |
 
@@ -16,14 +16,15 @@ A page button: first press = its page, **press again = its second page (if it ha
 
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
+| **HOME**, again | MAIN 2 (the synth's rhythm) | Rhythm (all 32) | Strum | Density | Swing |
 | **HOME** | MAIN (synth) | Sound (same as PRESET) | Cutoff | Glide (also between a loop's chords) | Length (chord note length) |
 | **FX** (synth only; again: FX 2) | FX | TAPE ECHO (synced, more = more repeats) | PHASER | JUNO (I → II → I+II) | CLOUD (hall, 3–10 s) |
 | **SCL** | CHORDS | Key | Voicing | Richness | **Scale** (GRID, MAJOR, MINOR, DORIAN, MIXOLYDIAN, HARM MINOR, LYDIAN, LOCRIAN) |
 | **ENV** | GROOVE | BPM | Swing | Density (0 = centre, as written; below 0 drops hits at random; above adds ghost hits; stops on 0, says "CENTRED") | Sidechain on/off |
-| **LFO** | BASS | Sound (30: ORGAN BASS, UPRIGHT, SUPER SAW BASS, CLAV BASS, ELECTRO BASS, GROWL, DEEP SUB, ARP BASS, FM SLAP, HOOK BASS, PICKED, DARK PULSE and SUB, ROUND, ACID, REESE, PLUCK, FM, MOOG, FUNK, JUNO SUB, 808 SUB, HOUSE PLUCK, ACID SQUARE, ACID 24, DX BASS, FM TECHNO, REESE DEEP, WOBBLE) | Level | Riff (45 patterns, incl. 16 new: MOTOWN, BLUES WALK, SKA WALK, DEMBOW, HALF STEP, GARAGE, AFROBEAT, ARP UP, PEDAL, BOOM BAP, ROOTS, TUMBAO, BOSSA 2, ELECTRO, STADIUM, SYNC 16; and 5 post-punk: POST PUNK, HOOK A, HOOK B, LEGATO 8THS, GOTH RUN; 16 by style: DISCO, HOUSE OFFBEAT, TECHNO ROLL, REGGAE, DUB, FUNK, SLAP, WALKING, ACID A/B, TRANCE, 808 TRAP, SYNTHWAVE, BOSSA, DNB) | Filter |
+| **LFO** | BASS | Sound (30: ORGAN BASS, UPRIGHT, SUPER SAW BASS, CLAV BASS, ELECTRO BASS, GROWL, DEEP SUB, ARP BASS, FM SLAP, HOOK BASS, PICKED, DARK PULSE and SUB, ROUND, ACID, REESE, PLUCK, FM, MOOG, FUNK, JUNO SUB, 808 SUB, HOUSE PLUCK, ACID SQUARE, ACID 24, DX BASS, FM TECHNO, REESE DEEP, WOBBLE) | Level | Riff (53 patterns: the last 8 are triplet / 6/8 riffs, SHUFFLE, 12/8 WALK, 6/8 PULSE, 6/8 ROLL, TRIPLET ACID, AFRO 6/8, TRIPLET OCT, DOO-WOP; before them 45, incl. 16 new: MOTOWN, BLUES WALK, SKA WALK, DEMBOW, HALF STEP, GARAGE, AFROBEAT, ARP UP, PEDAL, BOOM BAP, ROOTS, TUMBAO, BOSSA 2, ELECTRO, STADIUM, SYNC 16; and 5 post-punk: POST PUNK, HOOK A, HOOK B, LEGATO 8THS, GOTH RUN; 16 by style: DISCO, HOUSE OFFBEAT, TECHNO ROLL, REGGAE, DUB, FUNK, SLAP, WALKING, ACID A/B, TRANCE, 808 TRAP, SYNTHWAVE, BOSSA, DNB) | Filter |
 | **GLO** (again: DRUMS 2) | DRUMS | Kick | Snare | Hi-hat | Rim |
 | **FX**, again (or HOME + FX) | FX 2 | **Rotary** (speed rises with the knob) | **Chorus** (slow ensemble chorus) | **Plate** (bright reverb) | **Hall** (medium hall) |
-| **GLO**, again (or HOME + GLO) | DRUMS 2 | Pattern (60) | Sound = kit (PATTERN'S OWN, 808, 909, ACOUSTIC, LO-FI, INDUSTRIAL, GATED 80S, TIGHT, SOFT, TRIBAL, BIG ROOM) | Tom | Clap |
+| **GLO**, again (or HOME + GLO) | DRUMS 2 | Pattern (112: the last 40 include claps and toms, triplet and 6/8 patterns (12 ticks a bar), and double hi-hat patterns marked DH) | Sound = kit (PATTERN'S OWN, 808, 909, ACOUSTIC, LO-FI, INDUSTRIAL, GATED 80S, TIGHT, SOFT, TRIBAL, BIG ROOM) | Tom | Clap |
 | **SEQ** | SEQ (looper) | Length (1 beat … 4 bars) | Sound (synth preset) | Rhythm (the synth pattern, as ALGORITHM) | Strum |
 | **EDIT** | MIXER | SYNTH (chords) | BASS | DRUMS (master of all drum voices) | MASTER |
 | **EDIT**, again | DECOR (the creature) | Creature | Eyes | Backdrop | Extra |
@@ -35,8 +36,8 @@ A page button: first press = its page, **press again = its second page (if it ha
 | Press | What it does |
 | --- | --- |
 | **27 keys** | Chords (GRID: the grid's chords; a scale: the white keys are the scale's seven chords on the song KEY, e.g. F# minor 7th: F#m7 G#m7b5 Amaj7 Bm7 C#m7 Dmaj7 E7; the black keys the five notes outside it) |
-| **OCT− / OCT+** | Octave −2 … +2 (lit / blinking) |
-| **HOME** (short) | Back to the MAIN page |
+| **OCT− / OCT+** | Octave −2 … +2 (lit / blinking). A MIDI keyboard's notes beyond the panel's keys, and its own octave buttons, add up to four more octaves either way |
+| **HOME** (short) | Back to the MAIN page; on the MAIN page, MAIN 2; again, back |
 | **HOME** (hold) | Help screen |
 | **SAVE** (alone) | The creature in its bowl, the music heard from outside (muffled) |
 | **REC** | Record a loop: REC, play chords, REC again (REC blinks while recording) |
@@ -79,6 +80,7 @@ Settings save themselves 4 s after the last change, when no chord is playing.
 | MAIN | 87 Sound | 20 Cutoff | 21 Glide | 22 Length |
 | SEQ | 119.. see CC 15 | 87 Sound | 86 Rhythm | 23 Strum |
 | FX | 24 Delay | 25 Tremolo | 26 Chorus | 27 Reverb |
+| MAIN 2 | 86 Rhythm (page 1) | 23 Strum | 104 Density | 103 Swing |
 | CHORDS | 28 Key | 29 Voicing | 30 Richness | 31 Scale |
 | GROOVE | 102 BPM | 103 Swing | 104 Density | 105 Sidechain |
 | BASS | 106 Sound | 107 Level | 108 Riff | 109 Filter |

@@ -1,0 +1,41 @@
+# v68: triplet drum patterns (a row of 12: three ticks to the beat). BLUES SHUFFLE (pattern 86): kick on 1 and 3, snare on 2 and 4,
+# the hat on the first and third triplet of each beat; the triplet ticks that fall between the 16th steps reach MIDI out too.
+wait 600
+tap GLO
+wait 60
+tap GLO
+wait 60
+expect page 9
+turn K1 86
+wait 150
+expect dpat 86
+midi TRS B1 0C 7F
+wait 60
+expect drums 100
+turn ALGO 3
+wait 60
+out
+key 9 down
+wait 30
+key 9 up
+wait 4500
+expect_out USB 99 24 7F
+expect_out USB 99 26 7F
+expect_out USB 99 2A 5A
+key 9 down
+wait 30
+key 9 up
+wait 300
+# a double hi-hat (v70): 6/8 BALLAD (102) has 4 hat hits a bar, 6/8 BALLAD DH (106) plays each of them twice, the second half a tick later
+turn K1 20
+wait 150
+expect dpat 106
+key 9 down
+wait 30
+key 9 up
+wait 3000
+expect_out USB 99 2A 5A
+key 9 down
+wait 30
+key 9 up
+wait 300

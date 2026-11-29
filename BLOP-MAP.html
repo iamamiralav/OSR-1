@@ -76,7 +76,7 @@ tr:last-child td{border-bottom:0}
 <div class="enc">
  <div class="card"><b>Select</b><span>Chord grid, 38 grids. Used when SCALE is GRID.</span></div>
  <div class="card"><b>Algorithm</b><span>Rhythm, 32 in two pages of 16 (<span class="cap">HOME</span><span class="plus">+</span>turn = the other page; page 2 starts with the pads). OFF: the chord sounds while held. A rhythm: the chord keeps going (latch), the same key again stops it.</span></div>
- <div class="card"><b>Preset</b><span>Sound, 48 in 6 families: Pads, Keys, Plucks, Experimental, Analog, Dark wave. Same as HOME K1.</span></div>
+ <div class="card"><b>Preset</b><span>Sound, 64 in 8 families: Pads, Keys, Plucks, Experimental, Analog, Dark wave, Arp, Synths. Same as HOME K1.</span></div>
  <div class="card"><b>Master</b><span>Volume.</span></div>
 </div>
 
@@ -147,18 +147,19 @@ tr:last-child td{border-bottom:0}
 <tr><td>85 / 86 / 90 / 118</td><td>Chord grid / Rhythm / Octave / Strum</td></tr>
 <tr><td>123 or 120</td><td>All notes off</td></tr>
 </table></div>
-<p class="foot">Updated for v63. Not every combo has been checked by eye on the device. The full text is in CHEATSHEET.md, MIDI.md and VERSIONS.md.</p>
+<p class="foot">Updated for v71. Not every combo has been checked by eye on the device. The full text is in CHEATSHEET.md, MIDI.md and VERSIONS.md.</p>
 </div>
 <script>
 var P=[
  {n:"MAIN",b:"HOME",c:"main",s:"The synth page",k:[["Sound","preset"],["Cutoff",""],["Glide",""],["Length","chord note length"]]},
+ {n:"MAIN 2",b:"HOME again",c:"main",k:[["Rhythm","all 32"],["Strum",""],["Density",""],["Swing",""]]},
  {n:"FX",b:"FX",c:"fx",k:[["Tape echo","synced"],["Phaser",""],["Juno","I, II, I+II"],["Cloud","hall 3-10 s"]]},
  {n:"FX 2",b:"FX again",c:"fx",k:[["Rotary",""],["Chorus",""],["Plate",""],["Hall",""]]},
  {n:"CHORDS",b:"SCL",c:"acc",k:[["Key",""],["Voicing",""],["Richness",""],["Scale","8 scales"]]},
  {n:"GROOVE",b:"ENV",c:"groove",k:[["BPM",""],["Swing",""],["Density","0 = as written"],["Sidechain","on / off"]]},
- {n:"BASS",b:"LFO",c:"bass",k:[["Sound","30"],["Level",""],["Riff","45 patterns"],["Filter",""]]},
+ {n:"BASS",b:"LFO",c:"bass",k:[["Sound","30"],["Level",""],["Riff","53 patterns"],["Filter",""]]},
  {n:"DRUMS",b:"GLO",c:"drums",k:[["Kick",""],["Snare",""],["Hi-hat",""],["Rim",""]]},
- {n:"DRUMS 2",b:"GLO again",c:"drums",k:[["Pattern","60"],["Kit","10 + own"],["Tom",""],["Clap",""]]},
+ {n:"DRUMS 2",b:"GLO again",c:"drums",k:[["Pattern","112"],["Kit","10 + own"],["Tom",""],["Clap",""]]},
  {n:"MIXER",b:"EDIT",c:"mix",k:[["Synth",""],["Bass",""],["Drums","all drums"],["Master",""]]},
  {n:"DECOR",b:"EDIT again",c:"decor",k:[["Creature",""],["Eyes",""],["Backdrop",""],["Extra",""]]},
  {n:"ARP",b:"ARP",c:"arp",s:"The arpeggiator",k:[["Mode","10"],["Rate","1/4 to 1/32"],["Range","1-4 octaves"],["Gate",""]]},

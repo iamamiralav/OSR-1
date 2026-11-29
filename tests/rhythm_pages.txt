@@ -24,7 +24,7 @@ turn ALGO -1
 wait 100
 press HOME
 wait 40
-turn ALGO 1
+turn ALGO -1
 wait 100
 release HOME
 wait 100

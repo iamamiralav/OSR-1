@@ -79,7 +79,7 @@ wait 30
 expect blevel 50
 midi TRS B0 6E 7F
 wait 30
-expect dpat 59
+expect dpat 111
 # the usual numbers too: 74 brightness = cutoff, 93 chorus
 midi TRS B0 4A 40
 wait 30
@@ -624,7 +624,6 @@ tap PLAY
 wait 60
 expect seqplay 0
 # STRUM is CC 23 (GROOVE 2, K1); HOME K4 is LENGTH; the drums level is on the MIXER (CC 12)
-tap HOME
 wait 30
 expect page 0
 midi TRS B1 17 05
@@ -727,22 +726,22 @@ tap SEQ
 wait 30
 midi TRS B1 57 5A
 wait 30
-expect sound 33
+expect sound 45
 midi TRS B1 57 7D
 wait 30
-expect sound 46
+expect sound 62
 turn PRESET 1
 wait 30
-expect sound 47
+expect sound 63
 turn PRESET 1
 wait 30
 expect sound 0
 turn PRESET -1
 wait 30
-expect sound 47
+expect sound 63
 turn PRESET -7
 wait 30
-expect sound 40
+expect sound 56
 turn PRESET 1
 wait 30
 midi TRS B1 57 00
@@ -795,7 +794,6 @@ tap HOME
 wait 30
 expect page 0
 # MIDI OUT's state (HOME + ENV): the order of the presses is 0, 8, 9, 1, 2, 3, 4, 5, 6, 7, and back to 0
-tap HOME
 wait 30
 expect mout 0
 press HOME
@@ -870,7 +868,6 @@ release HOME
 wait 30
 expect mout 0
 # FX 2 (HOME + FX): rotary, chorus, plate, hall on K1..K4 and CC 56..59
-tap HOME
 wait 30
 expect page 0
 midi TRS B1 38 7F
@@ -911,7 +908,6 @@ tap HOME
 wait 30
 expect page 0
 # DRUMS 2: HOME + GLO opens it (and back); pattern, sound (kit), tom, clap on K1..K4; CC 52 snare, 53 clap, 54 tom, 55 kit
-tap HOME
 wait 30
 expect page 0
 press HOME
@@ -955,7 +951,7 @@ wait 30
 expect dpat 0
 midi TRS B1 6E 7F
 wait 30
-expect dpat 59
+expect dpat 111
 # DENSITY (GROOVE page K3): even steps; the centre (50) is a detent and can always be found again
 midi TRS B1 68 44
 wait 30
@@ -1020,7 +1016,7 @@ wait 30
 expect bsound 29
 midi TRS B1 6C 7F
 wait 30
-expect bmotif 44
+expect bmotif 52
 midi TRS B1 6C 00
 wait 30
 expect bmotif 0

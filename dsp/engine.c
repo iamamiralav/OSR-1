@@ -203,7 +203,7 @@ static struct {
     /* boutique phaser (TREMOLO's knob), Juno chorus, tape delay, cloud hall */
     float ph_z[4], ph_last, ph_ph;
     float jc_ph, jc_dl, jc_dr, jc_lpl, jc_lpr;
-    float tp_wow, tp_flut, dl_hp, rv_mph;
+    float tp_wow, tp_flut, tp_flut2, dl_hp, rv_mph;
     /* the mixer (targets, and the gains gliding to them a chunk at a time), and how long the delay and the hall
      * still ring after their knob went to 0 (samples: they are not computed once it has) */
     float syn_t, mst_t, syn_g, mst_g;
@@ -750,6 +750,15 @@ static const char *const MOTIF_STR[NMOTIF] = {
     "x...x...x.o.x...",     /* electro: steady, one lift */
     "X-------X-------",     /* stadium: two long accents */
     "x.xx..x.x.xx..x.",     /* syncopated sixteenths */
+    /* v69: triplet riffs, 12 ticks a bar (three to the beat): the string is 12 long */
+    "X.xX.xX.xX.o",         /* shuffle */
+    "X..x..5..x.7",         /* 12/8 walk */
+    "X..x..X..x..",         /* 6/8 pulse: the dotted quarters */
+    "X.x.xoX.x.xo",         /* 6/8 roll */
+    "XxoxXx5xXxox",         /* triplet acid */
+    "X..x.xX..x.x",         /* afro 6/8 */
+    "XoxXoxXoxXox",         /* triplet octaves */
+    "X--xX-X--xX-",         /* doo-wop */
 };
 
 static void bass_hit(float gate_s, int off, int acc)
@@ -854,18 +863,80 @@ static void arp_sched(float sl)
     E.arp_ph -= 1.0f;
     if (E.arp_ph < 0.0f) E.arp_ph = 0.0f;
 }
+static int drum_fire(int i);
+static void hat_hit(int i, int closed_only);
+static void bass_tick(int j);
 static void arp_service(uint32_t cn)
 {
     uint32_t k, w = 0, n = E.aq_n;
+    E.arp_rem = (float)cn;                  /* (a tick fired from here schedules its followers from the start of this chunk) */
     for (k = 0; k < n; k++) {
         float d = E.aq_d[k];
         uint8_t r = E.aq_r[k];
-        if (d < 0.5f * (float)CHUNK) { if (E.active && E.arp_on) arp_fire(r); }
+        if (d < 0.5f * (float)CHUNK) {
+            if (r & 0x40u) { if (E.active && E.bmotif >= MOTIF_T_SHUFFLE) bass_tick(r & 15); }   /* (a triplet tick of the bass) */
+            else if (r & 0x20u) { if (E.drums_on && E.active && !E.rh.hold && E.dr.h[r & 15] > 0.0f) hat_hit(r & 15, 1); }   /* (the second hit of a double hi-hat) */
+            else if (r & 0x80u) { if (E.drums_on && E.active && !E.rh.hold && E.dr.trip && drum_fire(r & 15) && !E.last_kick) E.last_kick = 1; }   /* (a triplet tick of the drums) */
+            else if (E.active && E.arp_on) arp_fire(r);
+        }
         else { E.aq_d[w] = d - (float)cn; E.aq_r[w] = r; w++; }
     }
     E.aq_n = (uint8_t)w;
 }
 static uint8_t chord_by_step;           /* the loop's chord change on a rhythm step: the step's own hit follows */
+/* one tick of a triplet bass riff (index J, 0..11): a note, its ties as long as it lasts */
+static void bass_tick(int j)
+{
+    const char *m = MOTIF_STR[E.bmotif];
+    char c = m[j];
+    float tick = 60.0f / E.bpm / 3.0f * SR;
+    if (c == 'x' || c == 'X' || c == 'o' || c == '5' || c == '7') {
+        int k = 1;
+        while (j + k < 12 && m[j + k] == '-') k++;
+        bass_hit(tick * (float)k * 0.8f, c == 'o' ? 12 : c == '5' ? 7 : c == '7' ? 10 : 0, c == 'X');
+    }
+}
+
+/* the hi-hat of tick I (closed_only: the second hit of a double hat is always a closed one) */
+static void hat_hit(int i, int closed_only)
+{
+    int open = !closed_only && E.dr.open[i];
+    E.h_env = 1.0f;
+    E.h_gain = E.dr.h[i] * E.dh * (0.85f + 0.15f * rndu());
+    E.h_dec = fm_expf(-1.0f / (fm_maxf(0.003f, open ? E.dr.kit.h_open : E.dr.kit.h_closed) * SR));
+    midi_drum(1, open ? 46 : 42, E.dr.h[i]);
+}
+
+/* one tick of the drum pattern (index I: a 16th step, or a triplet tick when the pattern is a triplet one); returns 1 when the kick played */
+static int drum_fire(int i)
+{
+    int k1 = 0;
+        if (E.dr.k[i] > 0.0f) {
+            E.k_tail = E.k_last; E.k_ph = 0.0f; E.k_amp = 1.0f; E.k_pitch = 1.0f;
+            E.k_gain = E.dr.k[i] * E.dk;
+            E.duck_atk = 1;
+            k1 = 1;
+            midi_drum(0, 36, E.dr.k[i]);
+        }
+        if (E.dr.h[i] > 0.0f) {
+            hat_hit(i, 0);
+            if (E.dr.hh2[i] && E.aq_n < 16) {       /* v69: a double hi-hat: the second hit half a tick (a triplet pattern) or half a step later */
+                E.aq_d[E.aq_n] = 0.5f * 60.0f / E.bpm / (E.dr.trip ? 3.0f : 4.0f) * SR - E.arp_rem;
+                E.aq_r[E.aq_n] = (uint8_t)(0x20 | i); E.aq_n++;
+            }
+        }
+        if (E.dr.r[i] > 0.0f) { E.r_env = 1.0f; E.r_gain = E.dr.r[i] * E.dr_l; E.r_ph1 = E.r_ph2 = 0.0f; midi_drum(2, 37, E.dr.r[i]); }
+        if (E.dr.s[i] > 0.0f) { E.sn_env = E.sn_te = 1.0f; E.sn_gain = E.dr.s[i] * E.dsn; E.sn_ph1 = E.sn_ph2 = 0.0f; midi_drum(3, 38, E.dr.s[i]); }
+        if (E.dr.c[i] > 0.0f) { E.cl_age = 0u; E.cl_tail = 1.0f; E.cl_gain = E.dr.c[i] * E.dcl; midi_drum(4, 39, E.dr.c[i]); }
+        if (E.dr.t[i] > 0.0f) {          /* an accent a fourth higher than a soft hit */
+            E.tm_env = E.tm_drop = 1.0f; E.tm_gain = E.dr.t[i] * E.dtm; E.tm_ph = 0.0f;
+            E.tm_pitch = E.dr.t[i] > 0.8f ? 1.335f : 1.0f;
+            midi_drum(5, E.dr.t[i] > 0.8f ? 48 : 45, E.dr.t[i]);
+        }
+        if (E.dr.b[i] > 0.0f) { E.cb_env = 1.0f; E.cb_gain = E.dr.b[i] * E.dbl; E.cb_p1 = E.cb_p2 = 0.0f; midi_drum(6, 56, E.dr.b[i]); }
+    return k1;
+}
+
 static void on_step(void)
 {
     int i = E.step, kick = 0;
@@ -892,28 +963,15 @@ static void on_step(void)
     }
     if (E.rh.hold) E.pg_same = 0;        /* (a pad hits again at every chord change anyway) */
     if (E.drums_on && E.active && !E.rh.hold) {      /* the drums play with a rhythm only */
-        if (E.dr.k[i] > 0.0f) {
-            E.k_tail = E.k_last; E.k_ph = 0.0f; E.k_amp = 1.0f; E.k_pitch = 1.0f;
-            E.k_gain = E.dr.k[i] * E.dk;
-            E.duck_atk = 1;
-            kick = 1;
-            midi_drum(0, 36, E.dr.k[i]);
-        }
-        if (E.dr.h[i] > 0.0f) {
-            E.h_env = 1.0f;
-            E.h_gain = E.dr.h[i] * E.dh * (0.85f + 0.15f * rndu());
-            E.h_dec = fm_expf(-1.0f / (fm_maxf(0.003f, E.dr.open[i] ? E.dr.kit.h_open : E.dr.kit.h_closed) * SR));
-            midi_drum(1, E.dr.open[i] ? 46 : 42, E.dr.h[i]);
-        }
-        if (E.dr.r[i] > 0.0f) { E.r_env = 1.0f; E.r_gain = E.dr.r[i] * E.dr_l; E.r_ph1 = E.r_ph2 = 0.0f; midi_drum(2, 37, E.dr.r[i]); }
-        if (E.dr.s[i] > 0.0f) { E.sn_env = E.sn_te = 1.0f; E.sn_gain = E.dr.s[i] * E.dsn; E.sn_ph1 = E.sn_ph2 = 0.0f; midi_drum(3, 38, E.dr.s[i]); }
-        if (E.dr.c[i] > 0.0f) { E.cl_age = 0u; E.cl_tail = 1.0f; E.cl_gain = E.dr.c[i] * E.dcl; midi_drum(4, 39, E.dr.c[i]); }
-        if (E.dr.t[i] > 0.0f) {          /* an accent a fourth higher than a soft hit */
-            E.tm_env = E.tm_drop = 1.0f; E.tm_gain = E.dr.t[i] * E.dtm; E.tm_ph = 0.0f;
-            E.tm_pitch = E.dr.t[i] > 0.8f ? 1.335f : 1.0f;
-            midi_drum(5, E.dr.t[i] > 0.8f ? 48 : 45, E.dr.t[i]);
-        }
-        if (E.dr.b[i] > 0.0f) { E.cb_env = 1.0f; E.cb_gain = E.dr.b[i] * E.dbl; E.cb_p1 = E.cb_p2 = 0.0f; midi_drum(6, 56, E.dr.b[i]); }
+        if (E.dr.trip) {                    /* v68: a triplet pattern: 12 ticks a bar, three to the beat, laid across the 16th steps */
+            int jj;
+            for (jj = 0; jj < 12; jj++)
+                if ((jj * 4) / 3 == i && E.aq_n < 16) {
+                    float frac = (float)(jj * 4 - 3 * i) / 3.0f;
+                    if (frac <= 0.0f) kick |= drum_fire(jj);
+                    else { E.aq_d[E.aq_n] = frac * sl - E.arp_rem; E.aq_r[E.aq_n] = (uint8_t)(0x80 | jj); E.aq_n++; }
+                }
+        } else kick = drum_fire(i);
     }
     if (E.active && E.arp_on) arp_sched(sl);
     if (E.active && !E.rh.hold && !E.arp_on) {
@@ -934,11 +992,21 @@ static void on_step(void)
     }
     if (E.active && E.bmotif >= MOTIF_CONTRE) {
         const char *m = MOTIF_STR[E.bmotif];
-        char c = m[i];
-        if (c == 'x' || c == 'X' || c == 'o' || c == '5' || c == '7') {
-            int k = 1;
-            while (i + k < 16 && m[i + k] == '-') k++;
-            bass_hit(sl * (float)k * 0.8f, c == 'o' ? 12 : c == '5' ? 7 : c == '7' ? 10 : 0, c == 'X');
+        if (E.bmotif >= MOTIF_T_SHUFFLE) {              /* v69: a triplet riff: its 12 ticks laid across the 16th steps */
+            int jj;
+            for (jj = 0; jj < 12; jj++)
+                if ((jj * 4) / 3 == i) {
+                    float frac = (float)(jj * 4 - 3 * i) / 3.0f;
+                    if (frac <= 0.0f) bass_tick(jj);
+                    else if (E.aq_n < 16) { E.aq_d[E.aq_n] = frac * sl - E.arp_rem; E.aq_r[E.aq_n] = (uint8_t)(0x40 | jj); E.aq_n++; }
+                }
+        } else {
+            char c = m[i];
+            if (c == 'x' || c == 'X' || c == 'o' || c == '5' || c == '7') {
+                int k = 1;
+                while (i + k < 16 && m[i + k] == '-') k++;
+                bass_hit(sl * (float)k * 0.8f, c == 'o' ? 12 : c == '5' ? 7 : c == '7' ? 10 : 0, c == 'X');
+            }
         }
     }
     E.last_step = i;
@@ -1371,10 +1439,11 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                 float pf = 180.0f * fm_exp2f(3.2f * (0.5f + 0.5f * fm_sin_turns(E.ph_ph))), pt = fm_tanf(3.14159265f * pf / SR);
                 phc = (pt - 1.0f) / (pt + 1.0f);
             }
-            /* tape: wow (0.6 Hz, 0.25 %) and flutter (6.5 Hz, 0.12 ms) on the delay time */
+            /* tape: wow (0.6 Hz, 0.35 %) and two flutters (6.5 Hz, 0.2 ms and 9.7 Hz, 0.08 ms: v69, a little more, and not a pure sine) on the delay time */
             E.tp_wow += 0.6f * (float)cn / SR; if (E.tp_wow >= 1.0f) E.tp_wow -= 1.0f;
             E.tp_flut += 6.5f * (float)cn / SR; if (E.tp_flut >= 1.0f) E.tp_flut -= 1.0f;
-            tp_t = fm_minf(E.dl_time * (1.0f + 0.0025f * fm_sin_turns(E.tp_wow)) + 0.00012f * SR * fm_sin_turns(E.tp_flut),
+            E.tp_flut2 += 9.7f * (float)cn / SR; if (E.tp_flut2 >= 1.0f) E.tp_flut2 -= 1.0f;
+            tp_t = fm_minf(E.dl_time * (1.0f + 0.0035f * fm_sin_turns(E.tp_wow)) + 0.0002f * SR * fm_sin_turns(E.tp_flut) + 0.00008f * SR * fm_sin_turns(E.tp_flut2),
                            (float)(DL_N - 4u));
             /* the hall's slow movement: two lines read +-7 samples around 16 behind their end */
             E.rv_mph += 0.43f * (float)cn / SR; if (E.rv_mph >= 1.0f) E.rv_mph -= 1.0f;
