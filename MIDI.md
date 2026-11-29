@@ -76,6 +76,58 @@ screen, so the page buttons choose what they change. **CC 15** picks the page
 Turning a drum up (111, 112, 113) while the drums are off switches them on. MIDI clock from the jack is followed like
 USB's (the tempo and the beats).
 
+## MIDI out over USB (HOME + ENV)
+
+The FM-1 has no MIDI out jack: Blop sends MIDI over the USB-C cable, so a computer (a DAW, Ableton, Logic) or a USB-host
+box such as a MIDI hub can record it or pass it on. Each part has its own channel, so a DAW can put them on separate
+tracks:
+
+| Channel | What |
+| --- | --- |
+| **1** | The chord (the four notes) |
+| **2** | The bass |
+| **3** | The synth groove (the chord's notes again at each rhythm hit) and the **arpeggiator** |
+| **10** | The drums (General MIDI: kick 36, rim 37, snare 38, clap 39, closed hat 42, open hat 46, toms 45 / 48, cowbell 56) |
+
+**HOME + ENV** steps through ten states, each press the next:
+
+1. **WHOLE NOTES** (default): the chord and the bass root held, one note-on when the chord starts or changes
+2. **WHOLE + BASS GROOVE**: the chord whole, the bass as its riff (a note on and off at each hit)
+3. **WHOLE + ALL GROOVES**: also the synth groove on channel 3
+4. **AS PLAYED**: every rhythm step, the strum included
+5. **CLOCK ONLY**: no notes, only the clock, Start and Stop
+6. to 9. **WHOLE** or **PLAYED** with the bass an octave up or down (so it does not sit on the drums in a recording)
+10. **ONE CHANNEL**: everything on channel 1 with its pitches kept apart (bass from C0, drums from C1, the chord from C2 up)
+
+With the arpeggiator on, its notes go out on channel 3; in the whole-notes states the chord stays whole on channel 1
+underneath. The state is shown on the screen and saved.
+
+## MIDI clock
+
+- **In (USB or the jack):** Blop follows the tempo and the beats: the GROOVE page shows "SYNC"; the rhythms, the
+  arpeggiator, the bass and the drums lock to them. When the clock stops, Blop goes on alone at the last tempo.
+- **Out (USB):** 24 pulses per quarter note at the GROOVE page's BPM, a **Start** when the rhythm or loop begins and a
+  **Stop** when it ends, so a second synth or a DAW can follow Blop. In "CLOCK ONLY" nothing else is sent.
+
+## A MIDI foot controller (the jack; USB for CC 80 to 83 and program changes)
+
+| Message | What |
+| --- | --- |
+| CC 80 (also 83, 64 to 67), value 64 or more | PLAY / STOP (a release does nothing) |
+| CC 81 | The previous song that holds something (wraps) |
+| CC 82 | The next song |
+| Program change 0 to 11 | Song 1 to 12 (an empty one is said so) |
+| CC 11 (expression pedal) | Master level, as CC 7 |
+
+A song loaded from a pedal starts nothing: PLAY (or the pedal's PLAY) starts its loop. A CC or a program change that
+nothing maps is shown on the screen (`MIDI IN  CC 14 = 127`), so you can see what your pedal sends.
+
+## Rhythms and the arpeggiator
+
+CC 86 picks a rhythm of page 1 (the first 16); page 2 (the pads and more) is on the FM-1: HOME + ALGORITHM. The
+arpeggiator has no CC numbers yet: set it on the ARP and ARP 2 pages (K1 to K4 are CC 16 to 19 while one of them is on
+screen, and CC 15 does not reach them).
+
 ## Your own defaults: my_setup.h
 
 A `my_setup.h` beside `app.c` (not in the repository) changes the first start and the reset (HOME + REC):
@@ -85,6 +137,7 @@ A `my_setup.h` beside `app.c` (not in the repository) changes the first start an
 #define BLOP_DEFAULT_SCALE 0                /* 0 GRID, 1 MAJOR, 2 MINOR, 3 DORIAN, 4 MIXOLYDIAN, 5 HARM MINOR */
 #define BLOP_DEFAULT_KEY 0                  /* 0 C .. 11 B */
 #define BLOP_MIDI_OCTAVE 0                  /* -2 .. 2: octaves added to the notes from the jack */
+#define BLOP_DEFAULT_MOUT 0                 /* the MIDI OUT state of the first start: 0 whole notes ... 9 (see HOME + ENV; the numbers are in app.c) */
 ```
 
 A preset for a controller's own knob numbers is a name in `MAP_NAME` and a few lines in `CC_MAP` (app.c).

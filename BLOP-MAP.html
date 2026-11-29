@@ -1,4 +1,4 @@
-<title>Blop v30 Map</title>
+<title>Blop Map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -7,15 +7,15 @@
   --bg:#f3f2ef; --panel:#ffffff; --fg:#1d1c1f; --mute:#68656e; --line:#d9d6d0; --key:#e9e6df; --keyfg:#1d1c1f;
   --hid:#8a4b00; --hidbg:#fff3df;
   --c-main:#e45cb4; --c-fx:#8a5cf0; --c-acc:#1aa6c9; --c-groove:#d9a21a; --c-bass:#38b04a;
-  --c-decor:#8c8a92; --c-drums:#e8602c; --c-seq:#8fc21f; --c-mix:#e8903a;
+  --c-decor:#8c8a92; --c-drums:#e8602c; --c-seq:#8fc21f; --c-mix:#e8903a; --c-arp:#1fbf9a;
   --display:'Barlow Semi Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#141317; --panel:#1e1d23; --fg:#efedf2; --mute:#a09da8; --line:#34323b; --key:#2c2a33; --keyfg:#efedf2; --hid:#ffb865; --hidbg:#2d2418;
-  --c-main:#ff96dc; --c-fx:#be96ff; --c-acc:#78e6ff; --c-groove:#ffd66e; --c-bass:#8cf096; --c-decor:#c0bec6; --c-drums:#ff8c64; --c-seq:#c8ff78; --c-mix:#ffbe78; color-scheme:dark}}
+  --c-main:#ff96dc; --c-fx:#be96ff; --c-acc:#78e6ff; --c-groove:#ffd66e; --c-bass:#8cf096; --c-decor:#c0bec6; --c-drums:#ff8c64; --c-seq:#c8ff78; --c-arp:#78ffd2; --c-mix:#ffbe78; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#141317; --panel:#1e1d23; --fg:#efedf2; --mute:#a09da8; --line:#34323b; --key:#2c2a33; --keyfg:#efedf2; --hid:#ffb865; --hidbg:#2d2418;
-  --c-main:#ff96dc; --c-fx:#be96ff; --c-acc:#78e6ff; --c-groove:#ffd66e; --c-bass:#8cf096; --c-decor:#c0bec6; --c-drums:#ff8c64; --c-seq:#c8ff78; --c-mix:#ffbe78; color-scheme:dark}
+  --c-main:#ff96dc; --c-fx:#be96ff; --c-acc:#78e6ff; --c-groove:#ffd66e; --c-bass:#8cf096; --c-decor:#c0bec6; --c-drums:#ff8c64; --c-seq:#c8ff78; --c-arp:#78ffd2; --c-mix:#ffbe78; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--body);margin:0;
   padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -63,10 +63,10 @@ tr:last-child td{border-bottom:0}
 .foot{margin-top:46px;color:var(--mute);font-size:.88rem;border-top:1px solid var(--line);padding-top:14px}
 </style>
 <div class="wrap">
-<h1>Blop v30 map</h1>
+<h1>Blop map</h1>
 <p class="sub">Every page, every knob and every hidden shortcut on your FM-1. Each page has the colour the device shows for it.</p>
 <div class="legend"><span><i class="solid"></i>Page with its own button</span><span><i class="dash"></i>Hidden: needs a combo</span></div>
-<div class="how"><span><span class="cap">HOME</span><span class="plus">+</span><span class="cap">GLO</span> means hold the first, tap the second.</span><span>Press a page button again to go back to MAIN.</span></div>
+<div class="how"><span><span class="cap">HOME</span><span class="plus">+</span><span class="cap">GLO</span> means hold the first, tap the second.</span><span>Press a page button again: its second page (FX, GLO, EDIT, ARP have one), then back to MAIN.</span></div>
 
 <h2>The pages</h2>
 <p class="sub">Each page has 4 settings on knobs K1 to K4. Turn a knob and the value shows on the screen.</p>
@@ -75,26 +75,27 @@ tr:last-child td{border-bottom:0}
 <h2>The 5 big knobs</h2>
 <div class="enc">
  <div class="card"><b>Select</b><span>Chord grid, 38 grids. Used when SCALE is GRID.</span></div>
- <div class="card"><b>Algorithm</b><span>Rhythm, 16. OFF: the chord sounds while held. A rhythm: the chord keeps going (latch), the same key again stops it.</span></div>
+ <div class="card"><b>Algorithm</b><span>Rhythm, 32 in two pages of 16 (<span class="cap">HOME</span><span class="plus">+</span>turn = the other page; page 2 starts with the pads). OFF: the chord sounds while held. A rhythm: the chord keeps going (latch), the same key again stops it.</span></div>
  <div class="card"><b>Preset</b><span>Sound, 48 in 6 families: Pads, Keys, Plucks, Experimental, Analog, Dark wave. Same as HOME K1.</span></div>
  <div class="card"><b>Master</b><span>Volume.</span></div>
 </div>
 
 <h2>Hidden: combos with HOME</h2>
 <div class="rows">
- <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">GLO</span></div><div class="d"><b>DRUMS 2</b>: Rim, Clap, Tom, Cowbell. Again = back to DRUMS.</div></div>
- <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">ENV</span></div><div class="d"><b>GROOVE 2</b>: Strum. Again = back to GROOVE.</div></div>
+ <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span>turn <span class="cap">ALGORITHM</span></div><div class="d">The other page of rhythms (page 2: PAD, PAD SWELL, PAD BREATH, PAD PULSE ...).</div></div>
+ <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">ENV</span></div><div class="d"><b>MIDI OUT state</b>, each press the next: whole notes, + bass groove, + all grooves, as played, clock only, bass octave shifts, one channel. Chord ch 1, bass ch 2, synth groove and arpeggio ch 3, drums ch 10.</div></div>
+ <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">FX</span> / <span class="cap">GLO</span></div><div class="d">FX 2 / DRUMS 2 (the same as pressing FX / GLO again).</div></div>
  <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">SCL</span></div><div class="d">Scale on/off. GRID and your last scale swap.</div></div>
  <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">LFO</span></div><div class="d">MIDI MAP: STANDARD, then KEYSTEP 37, then OFF.</div></div>
  <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">EDIT</span></div><div class="d">MIDI channel: ALL, 1, 2 ... 16.</div></div>
  <div class="row hid"><div><span class="cap">HOME</span><span class="plus">+</span><span class="cap">OCT+</span></div><div class="d">CPU meter: load, peak, dropouts (XRUNS).</div></div>
  <div class="row hid"><div>Hold <span class="cap">HOME</span></div><div class="d">Help screen.</div></div>
- <div class="row hid"><div>Hold <span class="cap">HOME</span><span class="plus">+</span><span class="cap">REC</span> 3 s</div><div class="d">Reset to my defaults. Let go early to cancel.</div></div>
+ <div class="row hid"><div>Hold <span class="cap">HOME</span><span class="plus">+</span><span class="cap">REC</span> 3 s</div><div class="d">Reset to the first-start settings. Let go early to cancel.</div></div>
 </div>
 
 <h2>Songs: 12 memories</h2>
 <div class="rows">
- <div class="row hid"><div><span class="cap">SAVE</span><span class="plus">+</span>hold a white key</div><div class="d">Saves the whole setup and loop into that song. Keys C4 to G5 are songs 1 to 12. Hold 1.5 s. Green banner: SAVED.</div></div>
+ <div class="row hid"><div><span class="cap">SAVE</span><span class="plus">+</span>hold a white key</div><div class="d">Saves the whole setup, the arpeggiator and the loop into that song. Keys C4 to G5 are songs 1 to 12. Hold 1.5 s. Green banner: SAVED.</div></div>
  <div class="row hid"><div><span class="cap">SAVE</span><span class="plus">+</span>tap a white key</div><div class="d">Loads that song. Blue banner: LOADED. Press PLAY for its loop. Grey banner: EMPTY.</div></div>
  <div class="row"><div><span class="cap">SAVE</span> alone</div><div class="d">The creature in its bowl, the music heard from outside.</div></div>
 </div>
@@ -146,21 +147,23 @@ tr:last-child td{border-bottom:0}
 <tr><td>85 / 86 / 90 / 118</td><td>Chord grid / Rhythm / Octave / Strum</td></tr>
 <tr><td>123 or 120</td><td>All notes off</td></tr>
 </table></div>
-<p class="foot">Made from the v30 source and tests. Not every combo has been checked by eye on the device. Full text in versions/CHEATSHEET.md.</p>
+<p class="foot">Updated for v63. Not every combo has been checked by eye on the device. The full text is in CHEATSHEET.md, MIDI.md and VERSIONS.md.</p>
 </div>
 <script>
 var P=[
  {n:"MAIN",b:"HOME",c:"main",s:"The synth page",k:[["Sound","preset"],["Cutoff",""],["Glide",""],["Length","chord note length"]]},
  {n:"FX",b:"FX",c:"fx",k:[["Tape echo","synced"],["Phaser",""],["Juno","I, II, I+II"],["Cloud","hall 3-10 s"]]},
- {n:"CHORDS",b:"SCL",c:"acc",k:[["Key",""],["Voicing",""],["Richness",""],["Scale","6 scales"]]},
+ {n:"FX 2",b:"FX again",c:"fx",k:[["Rotary",""],["Chorus",""],["Plate",""],["Hall",""]]},
+ {n:"CHORDS",b:"SCL",c:"acc",k:[["Key",""],["Voicing",""],["Richness",""],["Scale","8 scales"]]},
  {n:"GROOVE",b:"ENV",c:"groove",k:[["BPM",""],["Swing",""],["Density","0 = as written"],["Sidechain","on / off"]]},
- {n:"GROOVE 2",b:"HOME + ENV",c:"groove",h:1,k:[["Strum","0 = together"],["",""],["",""],["",""]]},
- {n:"BASS",b:"LFO",c:"bass",k:[["Sound","21"],["Level",""],["Riff","29 patterns"],["Filter",""]]},
- {n:"DRUMS",b:"GLO",c:"drums",k:[["Pattern","40"],["Kick",""],["Snare",""],["Hi-hat",""]]},
- {n:"DRUMS 2",b:"HOME + GLO",c:"drums",h:1,k:[["Rim",""],["Clap",""],["Tom",""],["Cowbell",""]]},
- {n:"DECOR",b:"EDIT",c:"decor",k:[["Creature",""],["Eyes",""],["Backdrop",""],["Extra",""]]},
- {n:"SEQ",b:"SEQ",c:"seq",s:"The looper",k:[["Length","1 beat to 4 bars"],["Transpose","+/-12"],["Order","4 modes"],["Sound","preset"]]},
- {n:"MIXER",b:"ARP",c:"mix",k:[["Synth",""],["Bass",""],["Drums","all drums"],["Master",""]]}
+ {n:"BASS",b:"LFO",c:"bass",k:[["Sound","30"],["Level",""],["Riff","45 patterns"],["Filter",""]]},
+ {n:"DRUMS",b:"GLO",c:"drums",k:[["Kick",""],["Snare",""],["Hi-hat",""],["Rim",""]]},
+ {n:"DRUMS 2",b:"GLO again",c:"drums",k:[["Pattern","60"],["Kit","10 + own"],["Tom",""],["Clap",""]]},
+ {n:"MIXER",b:"EDIT",c:"mix",k:[["Synth",""],["Bass",""],["Drums","all drums"],["Master",""]]},
+ {n:"DECOR",b:"EDIT again",c:"decor",k:[["Creature",""],["Eyes",""],["Backdrop",""],["Extra",""]]},
+ {n:"ARP",b:"ARP",c:"arp",s:"The arpeggiator",k:[["Mode","10"],["Rate","1/4 to 1/32"],["Range","1-4 octaves"],["Gate",""]]},
+ {n:"ARP 2",b:"ARP again",c:"arp",k:[["Pattern","10"],["Accent",""],["Voices","mono, poly 2-4"],["Spice","rests, octaves"]]},
+ {n:"SEQ",b:"SEQ",c:"seq",s:"The looper",k:[["Length","1 beat to 4 bars"],["Sound","preset"],["Rhythm",""],["Strum",""]]}
 ];
 var out="";
 P.forEach(function(p){

@@ -1,0 +1,102 @@
+# a MIDI foot controller on the jack: CC 80 / 83 / 64-67 = PLAY / STOP, CC 81 = previous song, CC 82 = next song, a program change 0..11 = song 1..12
+# (a loaded song starts nothing); an expression pedal (CC 11) is the master level
+wait 600
+tap REC
+wait 30
+key 7 down
+wait 30
+key 7 up
+wait 200
+key 9 down
+wait 30
+key 9 up
+wait 200
+tap REC
+wait 60
+expect seqplay 0
+midi TRS B0 40 7F
+wait 100
+expect seqplay 1
+midi TRS B0 40 00
+wait 100
+expect seqplay 1
+midi TRS B0 40 7F
+wait 100
+expect seqplay 0
+midi TRS B0 40 00
+wait 50
+midi TRS B0 50 7F
+wait 100
+expect seqplay 1
+midi TRS B0 50 00
+wait 50
+midi TRS B0 53 7F
+wait 100
+expect seqplay 0
+midi TRS B0 53 00
+wait 50
+# two songs: 1 (key C4) and 2 (key D4, another rhythm)
+press SAVE
+wait 40
+key 7 down
+wait 1800
+key 7 up
+wait 100
+release SAVE
+wait 300
+expect song 1
+turn ALGO 5
+wait 30
+press SAVE
+wait 40
+key 9 down
+wait 1800
+key 9 up
+wait 100
+release SAVE
+wait 300
+expect song 2
+midi TRS B0 51 7F
+wait 200
+expect song 1
+expect seqplay 0
+expect active 0
+midi TRS B0 51 00
+wait 50
+midi TRS B0 52 7F
+wait 200
+expect song 2
+midi TRS B0 52 00
+wait 50
+midi TRS B0 52 7F
+wait 200
+expect song 1
+midi TRS B0 52 00
+wait 50
+midi TRS C0 01 00
+wait 200
+expect song 2
+midi TRS C0 00 00
+wait 200
+expect song 1
+midi TRS C0 05 00
+wait 200
+expect song 1
+midi TRS C0 20 00
+wait 200
+expect song 1
+expect seqplay 0
+# the same from USB
+midi USB B0 52 7F
+wait 200
+expect song 2
+midi USB B0 52 00
+wait 50
+# a CC that is not a foot switch does not start it (CC 20 is the cutoff)
+midi TRS B0 14 7F
+wait 100
+expect seqplay 0
+# the expression pedal (CC 11) is the master level, as CC 7
+midi TRS B0 0B 40
+wait 100
+expect master 50

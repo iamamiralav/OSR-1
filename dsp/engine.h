@@ -88,6 +88,10 @@ void eng_fx(float reverb, float delay, float trem, float chorus);
 /* FX page 2, all 0..1: rotary speaker, chorus 2, plate reverb, hall reverb */
 /* MIDI out's mode: 0 = whole notes (the chord and the bass root, on when the chord starts or changes, off when it stops), 1 = as played
  * (every rhythm step and riff note), 2 = clock only (no notes; the clock, Start and Stop still go out) */
+/* v59: the arpeggiator. mode 0 off, 1 up, 2 down, 3 up-down, 4 down-up, 5 random, 6 walk, 7 jump, 8 pinky, 9 chord; rate 0..5
+ * (1/4 1/8 1/8T 1/16 1/16T 1/32); range 1..4 octaves; gate 0..100; voices 1..4 (mono .. poly); pattern 0..9 (the rhythm over the ticks);
+ * accent 0..100 (how much softer the notes between the accents are); spice 0..100 (random rests and octave jumps). It plays the chord's notes on the step grid in place of the chord's rhythm */
+void eng_arp(int mode, int rate, int range, int gate, int voices, int pattern, int accent, int spice);
 void eng_midi_mode(int mode);
 void eng_fx2(float rotary, float chorus2, float plate, float hall);
 /* 0..1: the sound as heard from outside the room (muffled, quieter) */

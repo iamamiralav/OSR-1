@@ -1,0 +1,56 @@
+# v63: the rhythms have two pages of 16. ALGORITHM turns round the page it is on; HOME + ALGORITHM goes to the other page (the same place on it).
+# Page 2 starts with the PAD: a chord that keeps sounding without a pulse, latched like any rhythm (a tap starts it, the same key again stops it).
+wait 600
+expect rhythm 0
+turn ALGO 3
+wait 100
+expect rhythm 3
+turn ALGO 15
+wait 100
+expect rhythm 2
+press HOME
+wait 40
+turn ALGO 1
+wait 100
+release HOME
+wait 100
+expect rhythm 18
+turn ALGO 15
+wait 100
+expect rhythm 17
+turn ALGO 1
+wait 100
+turn ALGO -1
+wait 100
+press HOME
+wait 40
+turn ALGO 1
+wait 100
+release HOME
+wait 100
+expect rhythm 1
+press HOME
+wait 40
+turn ALGO 1
+wait 100
+release HOME
+wait 100
+turn ALGO -2
+wait 100
+expect rhythm 31
+turn ALGO 1
+wait 100
+expect rhythm 16
+# the PAD: latched, no pulse
+key 9 down
+wait 30
+key 9 up
+wait 1500
+expect active 1
+wait 2500
+expect active 1
+key 9 down
+wait 30
+key 9 up
+wait 300
+expect active 0

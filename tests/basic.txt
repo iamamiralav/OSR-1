@@ -26,7 +26,7 @@ expect grid 2
 turn ALGO 8
 wait 30
 expect rhythm 8
-tap ARP
+tap EDIT
 wait 30
 turn K3 1
 wait 150
@@ -41,7 +41,9 @@ wait 30
 expect drums 15
 turn K3 12
 wait 30
-tap ARP
+tap EDIT
+wait 30
+tap EDIT
 wait 30
 key 9 down
 wait 20
@@ -81,6 +83,9 @@ expect delay 3
 shot fx.png
 tap FX
 wait 30
+expect page 10
+tap FX
+wait 30
 expect page 0
 tap SEL
 wait 30
@@ -116,7 +121,9 @@ wav bass_acid.wav
 wait 1500
 wavstop
 shot bass.png
-# decor: the eight creatures, the eight backgrounds, eye shapes, accessories
+# decor (v62: EDIT, EDIT: after the MIXER): the eight creatures, the eight backgrounds, eye shapes, accessories
+tap EDIT
+wait 30
 tap EDIT
 wait 30
 expect page 5

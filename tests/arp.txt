@@ -1,0 +1,152 @@
+# v59 arpeggiator: ARP is the ARP page (v62; then ARP 2, then the main page); the arpeggiator plays the chord's notes
+# one after the other (or a few together) on channel 3, in place of the chord's rhythm. The chord's notes here: 39 3E 41 45 (and +12).
+wait 600
+tap ARP
+wait 100
+expect page 11
+turn K1 1
+wait 100
+expect arp 1
+tap ARP
+wait 100
+expect page 12
+tap ARP
+wait 100
+expect page 0
+tap ARP
+wait 100
+expect page 11
+out
+key 9 down
+wait 700
+expect_out USB 92 39 7F
+expect_out USB 92 3E 62
+expect_out USB 92 41 62
+expect_out USB 92 45 62
+expect_out USB 92 45 7F
+expect_no_out USB 92 51 62
+key 9 up
+wait 300
+# MODE JUMP (low, high, second, second highest): the highest of 2 octaves (51) right after the lowest
+turn K1 6
+wait 100
+expect arp 7
+out
+key 9 down
+wait 700
+expect_out USB 92 39 7F
+expect_out USB 92 51 62
+expect_out USB 92 3E 62
+expect_out USB 92 4D 62
+key 9 up
+wait 300
+# POLY 2 (ARP 2's VOICES) with MODE UP: two notes at once
+turn K1 -6
+wait 100
+expect arp 1
+tap ARP
+wait 100
+expect page 12
+turn K3 1
+wait 100
+out
+key 9 down
+wait 300
+expect_out USB 92 39 7F
+expect_out USB 92 3E 7F
+key 9 up
+wait 300
+# MODE CHORD: the four notes together
+tap ARP
+wait 100
+tap ARP
+wait 100
+expect page 11
+turn K1 8
+wait 100
+expect arp 9
+out
+key 9 down
+wait 300
+expect_out USB 92 39 7F
+expect_out USB 92 3E 7F
+expect_out USB 92 41 7F
+expect_out USB 92 45 7F
+key 9 up
+wait 300
+# OFF: no arpeggio notes
+turn K1 -9
+wait 100
+expect arp 0
+out
+key 9 down
+wait 400
+expect_no_out USB 92 39 7F
+key 9 up
+wait 300
+# ARP 2's PATTERN OFFBEAT (the 'and' of each beat): the first tick is a rest, the first note comes on the second tick, not accented
+expect page 11
+turn K1 1
+wait 100
+expect arp 1
+tap ARP
+wait 100
+expect page 12
+turn K1 2
+wait 100
+expect arp 1
+out
+key 9 down
+wait 300
+expect_out USB 92 39 62
+expect_no_out USB 92 39 7F
+key 9 up
+wait 300
+# v61: the arpeggiator is kept with each song. Song 5 (key 14) is stored with MODE UP, song 6 (key 16) with it OFF; each loads its own
+press SAVE
+wait 40
+key 14 down
+wait 1800
+key 14 up
+wait 100
+release SAVE
+wait 300
+expect song 5
+tap ARP
+wait 100
+tap ARP
+wait 100
+expect page 11
+turn K1 -1
+wait 100
+expect arp 0
+press SAVE
+wait 40
+key 16 down
+wait 1800
+key 16 up
+wait 100
+release SAVE
+wait 300
+expect song 6
+turn K1 1
+wait 100
+expect arp 1
+press SAVE
+wait 40
+key 16 down
+wait 150
+key 16 up
+wait 100
+release SAVE
+wait 400
+expect arp 0
+press SAVE
+wait 40
+key 14 down
+wait 150
+key 14 up
+wait 100
+release SAVE
+wait 400
+expect arp 1

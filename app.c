@@ -7,7 +7,7 @@
  *   all 27 keys     chords of the grid (same note name, same chord; C5 = the grid's 8th chord),
  *                   white keys safe, black keys spices; below C4 an octave down, above C5 an octave up.
  *                   With a rhythm the chord keeps playing (latch): the same key again stops it.
- *   SELECT grid   ALGORITHM rhythm (OFF = the chord held, only while the key is down)   PRESET sound
+ *   SELECT grid   ALGORITHM rhythm (OFF = the chord held, only while the key is down; HOME + ALGORITHM: the other page of 16 rhythms, v63)   PRESET sound
  *   K1..K4          the page's four settings, always shown at the bottom of the screen
  *   top row: page buttons (the same button again: back to the main page)
  *                   main  cutoff, glide, note length, drums (level; 0 = no drums)
@@ -15,7 +15,9 @@
  *                   SCL   chords: key, voicing, richness, strum
  *                   ENV   groove: BPM, swing, density, sidechain on/off
  *                   LFO   bass: sound, level, motif, filter
- *                   EDIT  decor: creature, eyes, background, accessory
+ *                   EDIT  mixer (synth, bass, drums, master), then decor (creature, eyes, background, accessory)  [v62]
+ *                   ARP   the arpeggiator: mode, rate, range, gate, then pattern, accent, voices, spice  [v62]
+ *                   FX / GLO: a second press = their second page (FX 2, DRUMS 2), a third = back  [v62]
  *                   GLO   drums: pattern (each with its own kit), kick, hi-hat, rim
  *   bottom row      HOME  back to the main page (held: the title, BLOP by Obsimo)
  *                   SAVE  step back: the creature in its bowl, the music heard from outside the room
@@ -67,6 +69,22 @@ typedef char assert_dsn_at_42[(__builtin_offsetof(settings_t, dsn) == 42) ? 1 : 
 #define SET_V3_SIZE 48u                         /* settings saved from v25 to v35: the drum kit, no FX 2 */
 #define SET_V2_SIZE 44u                         /* settings saved from v18 to v24: the mixer, no second drum page */
 static settings_t set;
+/* v59: the arpeggiator's settings (EDIT, then EDIT again): MODE RATE RANGE GATE | PATTERN ACCENT VOICES SPICE. They are kept with each song (v61) */
+#define NARP 8
+static uint8_t arp_cfg[NARP];
+static void arp_defaults(void) { arp_cfg[0] = 0; arp_cfg[1] = 3; arp_cfg[2] = 2; arp_cfg[3] = 55; arp_cfg[4] = 1; arp_cfg[5] = 0; arp_cfg[6] = 40; arp_cfg[7] = 0; }
+static const char *const ARP_MODE_NAME[10] = {"OFF", "UP", "DOWN", "UP-DOWN", "DOWN-UP", "RANDOM", "WALK", "JUMP", "PINKY", "CHORD"};
+static const char *const ARP_RATE_NAME[6] = {"1/4", "1/8", "1/8 TRIPLET", "1/16", "1/16 TRIPLET", "1/32"};
+static const char *const ARP_RANGE_NAME[5] = {"-", "1 OCTAVE", "2 OCTAVES", "3 OCTAVES", "4 OCTAVES"};
+static const char *const ARP_VOX_NAME[5] = {"-", "MONO", "POLY 2", "POLY 3", "POLY 4"};
+static const char *const ARP_PAT_NAME[10] = {"ALL", "EIGHTHS", "OFFBEAT", "3-3-2", "GALLOP", "SKIPPY", "BROKEN", "RATCHET", "DOTTED", "SPARSE"};
+static int arp_valid(const uint8_t *a)
+{
+    return a[0] <= 9 && a[1] <= 5 && a[2] >= 1 && a[2] <= 4 && a[3] <= 100 && a[4] >= 1 && a[4] <= 4 && a[5] <= 9 && a[6] <= 100 && a[7] <= 100;
+}
+/* v61: the arpeggiator belongs to the songs (SAVE + a key stores it with the song, a song loads it; a song from before has it off), not to the
+ * settings: a restart, or a song with nothing stored, has it off. So the settings object is the settings alone again */
+static int arp_save(void) { return plat_store_save(OBJ_SETTINGS, &set, sizeof set); }
 static uint8_t save_used;                 /* SAVE was used with a key or HOME: no bowl on its release */
 static uint32_t cpu_peak;                 /* the audio load's peak since HOME + OCT+ showed it */
 #define SET_V1_SIZE __builtin_offsetof(settings_t, synth)   /* settings saved before the mixer: 40 bytes, loaded as they are */
@@ -78,6 +96,9 @@ static uint32_t cpu_peak;                 /* the audio load's peak since HOME + 
 #if __has_include("my_setup.h")
 #include "my_setup.h"
 #endif
+#endif
+#ifndef BLOP_DEFAULT_MOUT
+#define BLOP_DEFAULT_MOUT 0                 /* v55: the MIDI OUT state of the first start / HOME + REC: 0 whole notes ... 4 whole notes with the bass an octave down (C0 band under the drums) */
 #endif
 #ifndef BLOP_DEFAULT_MIDIMAP
 #define BLOP_DEFAULT_MIDIMAP MAP_STANDARD
@@ -101,6 +122,7 @@ static void drums2_defaults(settings_t *t) { t->dsn = 70; t->dcl = 60; t->dtm = 
 static void settings_defaults(void)
 {
     memset(&set, 0, sizeof set);
+    arp_defaults();
     set.magic = SET_MAGIC;
     set.cutoff = 72; set.glide = 17; set.gate = 50; set.drums = 0;      /* first start: no drums */
     set.delay = 0; set.trem = 0; set.chorus = 0; set.reverb = 22;   /* no FX, a light reverb */
@@ -109,7 +131,7 @@ static void settings_defaults(void)
     set.dpat = 0; set.dkick = 75;   /* the drums start as a plain kick */ set.dhat = 30; set.drim = 25;
     set.bsound = BASS_ROND; set.blevel = 80; set.bmotif = MOTIF_SUIT; set.bcut = 45;
     set.creature = 0; set.eyes = 0; set.decor = 0; set.acc = 0;
-    set.midimap = BLOP_DEFAULT_MIDIMAP; set.root = BLOP_DEFAULT_SCALE; set.key = BLOP_DEFAULT_KEY;
+    set.midimap = BLOP_DEFAULT_MIDIMAP; set.root = BLOP_DEFAULT_SCALE; set.key = BLOP_DEFAULT_KEY; set.mout = BLOP_DEFAULT_MOUT;
     set.synth = 100; set.master = 100;
     set.dsn = 70; set.dcl = 60; set.dtm = 60; set.dbl = 50;
 }
@@ -409,6 +431,19 @@ static void mc_push(uint32_t cc, uint32_t v)
     if (mc_w - mc_r < MC_N) { mc_q[mc_w % MC_N] = (uint16_t)(cc << 8 | v); mc_w++; }
 }
 
+/* v51: a MIDI foot switch on the jack toggles PLAY / STOP: CC 64-67 or 80-83 (value 64 or more is the press; a release does nothing) or a
+ * program change. seen_q: the CCs and program changes the jack got, shown on the screen when nothing maps them (what does my pedal send?) */
+/* foot_req: 1 PLAY / STOP, 2 previous song, 3 next song, 4 song foot_arg + 1 (a program change 0..11) */
+static volatile uint8_t foot_req, foot_arg;
+static uint8_t foot_down;
+static volatile uint16_t seen_q[8];
+static volatile uint32_t seen_w, seen_r;
+static void seen_push(uint32_t kind, uint32_t num, uint32_t val)
+{
+    if (seen_w - seen_r < 8u) { seen_q[seen_w % 8u] = (uint16_t)(kind << 14 | num << 7 | val); seen_w++; }
+}
+static int foot_cc(uint32_t cc) { return (cc >= 64u && cc <= 67u) || (cc >= 80u && cc <= 83u); }
+
 void app_tick(void)
 {
     uint32_t pkt, now;
@@ -420,7 +455,21 @@ void app_tick(void)
             if ((st & 0xF0u) == 0x90u && d2) { mn_push((uint8_t)(0x80u | d1)); continue; }
             if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) { mn_push((uint8_t)d1); continue; }
             if ((st & 0xF0u) == 0xB0u && (d1 == 123u || d1 == 120u)) { mn_push(0xFFu); continue; }
-            if ((st & 0xF0u) == 0xB0u) { mc_push(d1, d2); continue; }
+            if ((st & 0xF0u) == 0xC0u) { if (d1 < 12u) { foot_arg = (uint8_t)d1; foot_req = 4; } seen_push(1u, d1, 0u); continue; }   /* a program change: song 1..12 */
+            if ((st & 0xF0u) == 0xB0u && foot_cc(d1)) {                                          /* a foot switch's CC */
+                if (d2 >= 64u && !foot_down) foot_req = d1 == 81u ? 2u : d1 == 82u ? 3u : 1u;
+                foot_down = d2 >= 64u;
+                seen_push(0u, d1, d2);
+                continue;
+            }
+            if ((st & 0xF0u) == 0xB0u) { seen_push(0u, d1, d2); mc_push(d1, d2); continue; }
+        }
+        if (port == PORT_USB && (st & 0xF0u) == 0xC0u) { if (d1 < 12u) { foot_arg = (uint8_t)d1; foot_req = 4; } seen_push(1u, d1, 0u); continue; }   /* a foot controller on USB: its program changes and CC 80-83 */
+        if (port == PORT_USB && (st & 0xF0u) == 0xB0u && d1 >= 80u && d1 <= 83u) {
+            if (d2 >= 64u && !foot_down) foot_req = d1 == 81u ? 2u : d1 == 82u ? 3u : 1u;
+            foot_down = d2 >= 64u;
+            seen_push(0u, d1, d2);
+            continue;
         }
         if (port != PORT_USB && port != PORT_TRS) continue;   /* the clock: from USB or the jack */
         now = plat_ms();
@@ -513,6 +562,10 @@ static void send_drums(void)
         eng_drums2((float)set.dsn * 0.01f * m, (float)set.dcl * 0.01f * m, (float)set.dtm * 0.01f * m,
                    (float)set.dbl * 0.01f * m);
     }
+}
+static void send_arp(void)
+{
+    eng_arp(arp_cfg[0], arp_cfg[1], arp_cfg[2], arp_cfg[3], arp_cfg[4], arp_cfg[5], arp_cfg[6], arp_cfg[7]);
 }
 static void send_bass(void) { eng_bass(set.bsound, set.bmotif, (float)set.blevel * 0.01f, (float)set.bcut * 0.01f); }
 
@@ -639,16 +692,17 @@ static void rechord(void)
 }
 
 /* ------------------------------------------------------------------ pages --- */
-enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, NPAGE };
+enum { PG_MAIN, PG_FX, PG_ACC, PG_GROOVE, PG_BASS, PG_DECOR, PG_DRUMS, PG_SEQ, PG_MIX, PG_DRUMS2, PG_FX2, PG_ARP, PG_ARP2, NPAGE };
 static const char *const PAGE_NAME[NPAGE] = {"MAIN", "FX", "CHORDS", "GROOVE", "BASS", "DECOR", "DRUMS", "SEQ", "MIXER",
-                                             "DRUMS 2", "FX 2"};
-static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_ARP, B_GLO, B_FX};
+                                             "DRUMS 2", "FX 2", "ARP", "ARP 2"};
+/* v62: ARP is the arpeggiator (its second page on the next press), EDIT the mixer, then the creature; FX and GLO their second pages on the next press */
+static const uint8_t PAGE_BTN[NPAGE] = {0xFF, B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_SEQ, B_EDIT, B_GLO, B_FX, B_ARP, B_ARP};
 static const uint8_t PAGE_RGB[NPAGE][3] = {{255, 150, 220}, {190, 150, 255}, {120, 230, 255}, {255, 214, 110},
                                           {140, 240, 150}, {235, 235, 240}, {255, 140, 100}, {200, 255, 120},
-                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}};
+                                          {255, 190, 120}, {255, 170, 110}, {215, 170, 255}, {120, 255, 200}, {120, 255, 200}};
 
 enum { KD_PCT, KD_OFF, KD_GLIDE, KD_BPM, KD_BIP, KD_LIST, KD_JUNO, KD_TR, KD_SOUND };
-enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND, G_RHYTHM };
+enum { G_NONE, G_PARAMS, G_FX, G_GROOVE, G_DRUMS, G_BASS, G_CHORD, G_DRUMLVL, G_SEQ, G_MIX, G_SOUND, G_RHYTHM, G_ARP };
 typedef struct {
     const char *lab;
     uint8_t *v;
@@ -680,6 +734,10 @@ static const kdef_t KD[NPAGE][4] = {
      {"TOM", &set.dtm, 0, 100, KD_OFF, G_DRUMS, 0}, {"CLAP", &set.dcl, 0, 100, KD_OFF, G_DRUMS, 0}},
     {{"ROTARY", &set.rot, 0, 100, KD_OFF, G_FX, 0}, {"CHORUS", &set.ch2, 0, 100, KD_OFF, G_FX, 0},
      {"PLATE", &set.plate, 0, 100, KD_OFF, G_FX, 0}, {"HALL", &set.hall, 0, 100, KD_OFF, G_FX, 0}},
+    {{"MODE", &arp_cfg[0], 0, 9, KD_LIST, G_ARP, ARP_MODE_NAME}, {"RATE", &arp_cfg[1], 0, 5, KD_LIST, G_ARP, ARP_RATE_NAME},
+     {"RANGE", &arp_cfg[2], 1, 4, KD_LIST, G_ARP, ARP_RANGE_NAME}, {"GATE", &arp_cfg[3], 0, 100, KD_PCT, G_ARP, 0}},
+    {{"PATTERN", &arp_cfg[5], 0, 9, KD_LIST, G_ARP, ARP_PAT_NAME}, {"ACCENT", &arp_cfg[6], 0, 100, KD_OFF, G_ARP, 0},
+     {"VOICES", &arp_cfg[4], 1, 4, KD_LIST, G_ARP, ARP_VOX_NAME}, {"SPICE", &arp_cfg[7], 0, 100, KD_OFF, G_ARP, 0}},
 };
 
 static int settings_ok(void)
@@ -705,13 +763,17 @@ void app_init(void)
     }
     slots_load();
     {   /* the settings; saved before the mixer (shorter): theirs, the mixer at full */
-        int n = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
+        uint8_t ab[sizeof set + NARP];
+        int n = plat_store_load(OBJ_SETTINGS, ab, sizeof ab);
+        arp_defaults();
+        if (n == (int)(sizeof set + NARP)) n = (int)sizeof set;      /* (v59 and v60 saved the arpeggiator here: it is the song's now, off at the start) */
+        if (n > 0 && n <= (int)sizeof set) memcpy(&set, ab, (uint32_t)n);
         if (n == (int)SET_V1_SIZE) { set.synth = 100; set.master = 100; drums2_defaults(&set); }
         else if (n == (int)SET_V2_SIZE) drums2_defaults(&set);
         else if (n == (int)SET_V3_SIZE) { set.rot = set.ch2 = set.plate = set.hall = 0; }
         else if (n != (int)sizeof set) set.magic = 0;
         if (set.dkit >= NKIT) set.dkit = 0;       /* (a save from before the KIT: 0) */
-        if (set.mout > 2) set.mout = 0;           /* (a save from before MIDI OUT's mode: 0) */
+        if (set.mout > 9) set.mout = 0;           /* (a save from before MIDI OUT's mode: 0) */
         if (set.page >= NPAGE) set.page = PG_MAIN;   /* (a save that left on GROOVE 2, a page that is gone) */
         if (!settings_ok()) settings_defaults();
     }
@@ -721,6 +783,7 @@ void app_init(void)
     send_groove();
     send_drums();
     send_bass();
+    send_arp();
     send_fx();
     send_params();
 }
@@ -797,7 +860,7 @@ static int8_t cur_song = -1;              /* the song loaded or stored last (0..
 
 /* v50: the platform's backup and restore (device/backup.c): the settings and the 8 songs, over USB */
 int app_backup_playing(void) { return active || seq_play || seq_rec; }
-void app_backup_flush(void) { if (set_dirty && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) set_dirty = 0; }   /* (the songs are saved when stored) */
+void app_backup_flush(void) { if (set_dirty && arp_save() == 0) set_dirty = 0; }   /* (the songs are saved when stored) */
 void app_backup_hold(int on) { backup_hold = (uint8_t)(on != 0); }
 void app_backup_restored(void)         /* everything from the flash again, as at power-on */
 {
@@ -863,6 +926,7 @@ static void apply_group(int g)
     case G_GROOVE: send_groove(); break;
     case G_DRUMS: send_drums(); break;
     case G_BASS: send_bass(); break;
+    case G_ARP: send_arp(); break;
     case G_CHORD: rechord(); break;
     case G_SEQ: if (seq_play) seq_send(); break;
     case G_MIX: send_mix(); break;
@@ -904,8 +968,16 @@ static void encoder(int k, int32_t e)
         rechord();
         break;
     case EN_ALGO:
-        wrap_u8(&set.rhythm, e, NRHYTHM);
-        app_say("RHYTHM", set.rhythm ? RHYTHM_NAME[set.rhythm] : "OFF");
+        if ((ui.btn >> B_HOME) & 1u) {          /* v63: HOME + ALGORITHM: the other page of rhythms (the same place on it) */
+            ui.home_long = 1;
+            set.rhythm ^= 16u;
+            app_say(set.rhythm >= 16u ? "RHYTHMS PAGE 2" : "RHYTHMS PAGE 1", set.rhythm ? RHYTHM_NAME[set.rhythm] : "OFF");
+        } else {                                /* ALGORITHM: round the page the rhythm is on (16 each) */
+            uint8_t base = (uint8_t)(set.rhythm & 16u), r = (uint8_t)(set.rhythm & 15u);
+            wrap_u8(&r, e, 16);
+            set.rhythm = (uint8_t)(base + r);
+            app_say("RHYTHM", set.rhythm ? RHYTHM_NAME[set.rhythm] : "OFF");
+        }
         send_rhythm();
         if (!set.rhythm && held_idx < 0 && active) stop();   /* no rhythm, no latch */
         break;
@@ -1001,9 +1073,15 @@ static void button(int k)
             app_say("MIDI MAP", MAP_NAME[set.midimap]);
             dirty();
         } else if (k == B_ENV) {                      /* HOME + ENV: the MIDI out's mode: as played / whole notes */
-            set.mout = (uint8_t)((set.mout + 1u) % 3u);
-            eng_midi_mode(set.mout);
-            app_say("MIDI OUT", set.mout == 0u ? "WHOLE NOTES" : set.mout == 1u ? "AS PLAYED" : "CLOCK ONLY");
+            {   static const char *const MOUT_NAME[10] = {"WHOLE NOTES", "AS PLAYED", "CLOCK ONLY", "WHOLE, BASS +1 OCT", "WHOLE, BASS -1 OCT", "PLAYED, BASS +1 OCT", "PLAYED, BASS -1 OCT", "ONE CH, BASS -1 OCT", "WHOLE + BASS GROOVE", "WHOLE + ALL GROOVES"};   /* v54, v56: ONE CH sends everything on channel 1; v57: WHOLE + BASS GROOVE: whole chords, the bass's rhythm */
+                {   static const uint8_t MOUT_ORDER[10] = {0, 8, 9, 1, 2, 3, 4, 5, 6, 7};   /* v58: the order of the presses: the two groove states come right after WHOLE NOTES */
+                    uint8_t q = 0;
+                    while (q < 9u && MOUT_ORDER[q] != set.mout) q++;
+                    set.mout = MOUT_ORDER[(q + 1u) % 10u];
+                }
+                eng_midi_mode(set.mout);
+                app_say("MIDI OUT", MOUT_NAME[set.mout]);
+            }
             dirty();
         } else {                                      /* HOME + EDIT: the next MIDI channel (ALL, 1..16) */
             char t[4];
@@ -1013,6 +1091,16 @@ static void button(int k)
             dirty();
         }
         return;
+    }
+    {   /* v62: a button that has two pages: the first press the first, the next the second, then the main page */
+        static const uint8_t CYC[4][3] = {{B_ARP, PG_ARP, PG_ARP2}, {B_EDIT, PG_MIX, PG_DECOR}, {B_FX, PG_FX, PG_FX2}, {B_GLO, PG_DRUMS, PG_DRUMS2}};
+        int c;
+        for (c = 0; c < 4; c++)
+            if (CYC[c][0] == k) {
+                set.page = set.page == CYC[c][1] ? CYC[c][2] : set.page == CYC[c][2] ? PG_MAIN : CYC[c][1];
+                dirty();
+                return;
+            }
     }
     for (p = 1; p < NPAGE; p++)
         if (PAGE_BTN[p] == k) {          /* a page; the same button again: back to the main page */
@@ -1143,7 +1231,7 @@ static const uint8_t CC_MAP[][3] = {      /* cc, page (or CC_*), knob (| KS) */
                                                                              * rim (knob 1, 74: cutoff, as above) */
     {1, PG_BASS, 0 | KS},                                                  /* KEYSTEP 37: the strip, the bass sound */
     {16, CC_HERE, 0}, {17, CC_HERE, 1}, {18, CC_HERE, 2}, {19, CC_HERE, 3},
-    {15, CC_PAGE, 0}, {85, CC_GRID, 0}, {86, CC_RHYTHM, 0}, {87, CC_SOUND, 0}, {90, CC_OCTAVE, 0}, {7, PG_MIX, 3}, {119, PG_MIX, 0}, {89, PG_ACC, 3}, {118, CC_STRUM, 0},
+    {15, CC_PAGE, 0}, {85, CC_GRID, 0}, {86, CC_RHYTHM, 0}, {87, CC_SOUND, 0}, {90, CC_OCTAVE, 0}, {7, PG_MIX, 3}, {11, PG_MIX, 3}, {119, PG_MIX, 0}, {89, PG_ACC, 3}, {118, CC_STRUM, 0},
 };
 static int cc_step(int v, int n) { return v * n / 128; }   /* 0..127 -> 0..n-1, even steps */
 
@@ -1184,7 +1272,7 @@ static void cc_set(int cc, int v)
             rechord(); dirty();
             break;
         case CC_RHYTHM:
-            if ((n = cc_step(v, NRHYTHM)) == set.rhythm) break;
+            if ((n = cc_step(v, 16)) == set.rhythm) break;      /* (page 1 only) */
             set.rhythm = (uint8_t)n; app_say("RHYTHM", n ? RHYTHM_NAME[n] : "OFF");
             send_rhythm();
             if (!set.rhythm && held_idx < 0 && active) stop();
@@ -1216,6 +1304,16 @@ static void cc_set(int cc, int v)
 }
 
 /* a knob turned sends many values: only each controller's latest is set */
+static int cc_known(int cc)
+{
+    unsigned i;
+    for (i = 0; i < sizeof CC_MAP / sizeof CC_MAP[0]; i++) if (CC_MAP[i][0] == cc) return 1;
+    return 0;
+}
+static void button(int k);
+static void slot_recall(int i);
+static void foot_and_seen(void);
+
 static void midi_ccs(void)
 {
     static int16_t last[128];
@@ -1239,7 +1337,10 @@ static void midi_ccs(void)
  * and its chord loop (REC / PLAY) in it. The MIDI map and channel stay as they are (the keyboard's, not the song's).
  * Songs stored before (8 setups, no loop) are read and kept. */
 #define NSLOT 12
-#define SLOT_MAGIC 0x534C5434u            /* "SLT4": settings of sizeof settings_t (FX 2) */
+#define SLOT_MAGIC 0x534C5435u            /* "SLT5": a song with its arpeggiator (v61) */
+#define SLOT4_MAGIC 0x534C5434u           /* "SLT4": settings of sizeof settings_t (FX 2), no arpeggiator */
+#define SONG4_SIZE (sizeof(settings_t) + 4u + 16u + 16u)
+#define SLOT4_SIZE (4u + 12u * SONG4_SIZE)
 #define SLOT3_MAGIC 0x534C5433u           /* "SLT3": settings of SET_V3_SIZE (v25 to v35) */
 #define SONG3_SIZE (SET_V3_SIZE + 4u + 16u + 16u)
 #define SLOT3_SIZE (4u + 12u * SONG3_SIZE)
@@ -1254,6 +1355,7 @@ typedef struct {
     uint8_t used, n, len, rsv;            /* the loop: n chords, each LENGTH len */
     uint8_t key[SEQ_MAX];
     int8_t shift[SEQ_MAX];
+    uint8_t arp[8];                       /* v61: the arpeggiator (arp_cfg); a song of before has zeros: off */
 } song_t;
 static struct { uint32_t magic; song_t g[NSLOT]; } slots;
 static int slot_k = -1;                   /* the song whose key is held with SAVE */
@@ -1271,6 +1373,14 @@ static void slots_load(void)
 {
     int n = plat_store_load(OBJ_SLOTS, &slots, sizeof slots), i;
     if (n == (int)sizeof slots && slots.magic == SLOT_MAGIC) return;
+    if (n == (int)SLOT4_SIZE && slots.magic == SLOT4_MAGIC) {   /* the songs of v36 to v60: kept, the arpeggiator off */
+        static uint8_t old4[SLOT4_SIZE];
+        memcpy(old4, &slots, SLOT4_SIZE);
+        memset(&slots, 0, sizeof slots);
+        for (i = 0; i < 12; i++) memcpy(&slots.g[i], old4 + 4u + (uint32_t)i * SONG4_SIZE, SONG4_SIZE);
+        slots.magic = SLOT_MAGIC;
+        return;
+    }
     if (n == (int)SLOT3_SIZE && slots.magic == SLOT3_MAGIC) {   /* the 12 songs of v25 to v35: kept, FX 2 off */
         static uint8_t old[SLOT3_SIZE];
         memcpy(old, &slots, SLOT3_SIZE);
@@ -1332,6 +1442,7 @@ static void slot_store(int i)
     g->rsv = (uint8_t)((((int)seq_trk - 12) & 31) | (seq_ord << 5));   /* transpose (5 bits, signed), order */
     { int q; for (q = 0; q < SEQ_MAX; q++) g->key[q] = (uint8_t)(seq.key[q] | (seq.sus[q] & 3u) << 5); }   /* (v48: the SUS flag rides in the key's spare bits: older songs read as 0) */
     memcpy(g->shift, seq.shift, sizeof g->shift);
+    memcpy(g->arp, arp_cfg, NARP);
     int_text(i + 1, t);
     if (plat_store_save(OBJ_SLOTS, &slots, sizeof slots) == 0) {
         char l[24], x[8];
@@ -1361,9 +1472,11 @@ static void slot_recall(int i)
     }
     set = g->s;
     if (set.dkit >= NKIT) set.dkit = 0;
-    if (set.mout > 2) set.mout = 0;
+    if (set.mout > 9) set.mout = 0;
     set.midimap = was.midimap; set.midich = was.midich; set.page = was.page;
+    set.mout = was.mout;                  /* v55: the MIDI OUT state is the wiring's, not the song's (a song of before would reset the bass octave) */
     if (!settings_ok() || g->n > SEQ_MAX || g->len >= NSEQ_LEN) { set = was; app_say("SONG", "NOT READABLE"); return; }
+    if (arp_valid(g->arp)) memcpy(arp_cfg, g->arp, NARP); else arp_defaults();   /* v61: the song's arpeggiator (a song of before: off) */
     seq_live();                           /* a loop playing stops: the song's is ready for PLAY */
     seq_rec = 0;
     seq.n = g->n; seq_len = g->len;
@@ -1371,7 +1484,7 @@ static void slot_recall(int i)
     seq_ord = (uint8_t)((g->rsv >> 5) & 3u);
     { int q; for (q = 0; q < SEQ_MAX; q++) { seq.key[q] = (uint8_t)(g->key[q] & 31u); seq.sus[q] = (uint8_t)((g->key[q] >> 5) & 3u); } }
     memcpy(seq.shift, g->shift, sizeof seq.shift);
-    send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_fx(); send_params(); send_mix();
+    send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_arp(); send_fx(); send_params(); send_mix();
     if (active || seq_play) { held_idx = -1; stop(); }   /* v49: a loaded song never starts or keeps anything playing: PLAY (its loop) or a key starts it */
     dirty();
     cur_song = (int8_t)i;
@@ -1385,6 +1498,34 @@ static void slot_recall(int i)
     app_say("SONG", t);
 }
 
+static void foot_and_seen(void)
+{
+    char a[24], b[12];
+    if (foot_req) {
+        uint8_t r = foot_req, a = foot_arg;
+        foot_req = 0;
+        if (r == 1) { app_say("FOOT SWITCH", "PLAY / STOP"); button(B_PLAY); }
+        else if (r == 4) slot_recall((int)a);
+        else {                                                    /* the previous / next song that holds something */
+            int i, k, d = r == 3 ? 1 : NSLOT - 1;
+            for (k = 1; k <= NSLOT; k++) {
+                i = ((cur_song < 0 ? (r == 3 ? -1 : 0) : cur_song) + d * k + NSLOT * 2) % NSLOT;
+                if (slots.g[i].used) { slot_recall(i); break; }
+            }
+        }
+    }
+    while (seen_r != seen_w) {
+        uint16_t m = seen_q[seen_r % 8u];
+        int kind = m >> 14, num = (m >> 7) & 127, val = m & 127;
+        seen_r++;
+        if (kind == 0 && (cc_known(num) || foot_cc((uint32_t)num))) continue;   /* mapped: its own message says it */
+        if (kind == 0 && num == 123) continue;
+        a[0] = 0; text_cat(a, kind ? "PROGRAM " : "CC "); int_text(num, b); text_cat(a, b);
+        if (!kind) { text_cat(a, " = "); int_text(val, b); text_cat(a, b); }
+        app_say("MIDI IN", a);
+    }
+}
+
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), k, lit_keys = 0, lit_btn = 0, now = plat_ms();
@@ -1393,6 +1534,7 @@ static void input(void)
     if (plat_cpu_pct() > cpu_peak) cpu_peak = plat_cpu_pct();
     midi_notes(now);
     midi_ccs();
+    foot_and_seen();
     if (seq_play) {                       /* the screen follows the loop's chords as the engine plays them */
         int pos = eng_prog_pos();
         if (pos >= 0 && pos != seq_shown) {
@@ -1451,7 +1593,7 @@ static void input(void)
             set.page = page;
             ui.bowl = ui.dark = ui.clean = 0;
             eng_muffle(0.0f);
-            send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_fx(); send_params(); send_mix();
+            send_sound(); send_rhythm(); send_groove(); send_drums(); send_bass(); send_arp(); send_fx(); send_params(); send_mix();
             dirty();
             app_say("RESET", "FIRST SETTINGS BACK");
         } else if (!ui.reset_done && ui.reset_shown != 1u + held / 1000u) {
@@ -1485,7 +1627,7 @@ static void input(void)
     ui.btn = btn;
     /* auto-save: 4 s after the last change, and never while a chord plays (a flash write stops the sound) */
     if (set_dirty && !active && !backup_hold && plat_ms() - dirty_at > 4000u) {
-        if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) set_dirty = 0;
+        if (arp_save() == 0) set_dirty = 0;
         else dirty_at = plat_ms();
     }
     /* lights: the keys glow, the one playing is lit; the page's button, the fun ones that are on, the pressed one */
@@ -2474,6 +2616,7 @@ void app_frame(void)
 int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "grid")) *got = set.grid;
+    else if (!strcmp(what, "arp")) *got = arp_cfg[0];
     else if (!strcmp(what, "key")) *got = set.key;
     else if (!strcmp(what, "sound")) *got = set.sound;
     else if (!strcmp(what, "rhythm")) *got = set.rhythm;

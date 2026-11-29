@@ -5,26 +5,30 @@
 | Control | What it does |
 | --- | --- |
 | **SELECT** | Chord grid (38). Used when SCALE = GRID |
-| **ALGORITHM** | Rhythm (16). OFF: the chord sounds while held. A rhythm: the chord keeps playing (latch); the same key again stops it |
+| **ALGORITHM** | Rhythm: 32 in **two pages of 16**. Turn = round the page you are on; **HOME + ALGORITHM** = the other page (the same place on it). OFF (page 1, first): the chord sounds only while the key is down. Any other rhythm, the **PADs** of page 2 included: the chord keeps playing (latch); the same key again stops it |
 | **PRESET** | Sound (48, in 6 families: PADS, KEYS, PLUCKS, EXPERIMENTAL, **ANALOG**: PWM STRINGS, SOFT BRASS, LADDER PAD, LADDER SWEEP, SUPER SAW, WARM POLY, DARK DRONE, DREAM PAD; **DARK WAVE**: COLD STRINGS, BLACK CHOIR, ICE PAD, FARFISA, SCREAM PAD, NIGHT DRIFT, GHOST ORGAN, STATIC WALL) |
 | **K1 – K4** | The 4 settings of the page on screen (shown at the bottom) |
 | **MASTER** | Volume |
 
-## FM-1: pages (press again = back to MAIN)
+## FM-1: pages
+
+A page button: first press = its page, **press again = its second page (if it has one), then back to MAIN**. HOME = back to MAIN at once.
 
 | Button | Page | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- | --- |
 | **HOME** | MAIN (synth) | Sound (same as PRESET) | Cutoff | Glide (also between a loop's chords) | Length (chord note length) |
-| **FX** (synth only) | FX | TAPE ECHO (synced, more = more repeats) | PHASER | JUNO (I → II → I+II) | CLOUD (hall, 3–10 s) |
+| **FX** (synth only; again: FX 2) | FX | TAPE ECHO (synced, more = more repeats) | PHASER | JUNO (I → II → I+II) | CLOUD (hall, 3–10 s) |
 | **SCL** | CHORDS | Key | Voicing | Richness | **Scale** (GRID, MAJOR, MINOR, DORIAN, MIXOLYDIAN, HARM MINOR, LYDIAN, LOCRIAN) |
 | **ENV** | GROOVE | BPM | Swing | Density (0 = centre, as written; below 0 drops hits at random; above adds ghost hits; stops on 0, says "CENTRED") | Sidechain on/off |
 | **LFO** | BASS | Sound (30: ORGAN BASS, UPRIGHT, SUPER SAW BASS, CLAV BASS, ELECTRO BASS, GROWL, DEEP SUB, ARP BASS, FM SLAP, HOOK BASS, PICKED, DARK PULSE and SUB, ROUND, ACID, REESE, PLUCK, FM, MOOG, FUNK, JUNO SUB, 808 SUB, HOUSE PLUCK, ACID SQUARE, ACID 24, DX BASS, FM TECHNO, REESE DEEP, WOBBLE) | Level | Riff (45 patterns, incl. 16 new: MOTOWN, BLUES WALK, SKA WALK, DEMBOW, HALF STEP, GARAGE, AFROBEAT, ARP UP, PEDAL, BOOM BAP, ROOTS, TUMBAO, BOSSA 2, ELECTRO, STADIUM, SYNC 16; and 5 post-punk: POST PUNK, HOOK A, HOOK B, LEGATO 8THS, GOTH RUN; 16 by style: DISCO, HOUSE OFFBEAT, TECHNO ROLL, REGGAE, DUB, FUNK, SLAP, WALKING, ACID A/B, TRANCE, 808 TRAP, SYNTHWAVE, BOSSA, DNB) | Filter |
-| **GLO** | DRUMS | Kick | Snare | Hi-hat | Rim |
-| **HOME + FX** | FX 2 | **Rotary** (speed rises with the knob) | **Chorus** (slow ensemble chorus) | **Plate** (bright reverb) | **Hall** (medium hall) |
-| **HOME + GLO** | DRUMS 2 | Pattern (60) | Sound = kit (PATTERN'S OWN, 808, 909, ACOUSTIC, LO-FI, INDUSTRIAL, GATED 80S, TIGHT, SOFT, TRIBAL, BIG ROOM) | Tom | Clap |
-| **EDIT** | DECOR | Creature | Eyes | Backdrop | Extra |
+| **GLO** (again: DRUMS 2) | DRUMS | Kick | Snare | Hi-hat | Rim |
+| **FX**, again (or HOME + FX) | FX 2 | **Rotary** (speed rises with the knob) | **Chorus** (slow ensemble chorus) | **Plate** (bright reverb) | **Hall** (medium hall) |
+| **GLO**, again (or HOME + GLO) | DRUMS 2 | Pattern (60) | Sound = kit (PATTERN'S OWN, 808, 909, ACOUSTIC, LO-FI, INDUSTRIAL, GATED 80S, TIGHT, SOFT, TRIBAL, BIG ROOM) | Tom | Clap |
 | **SEQ** | SEQ (looper) | Length (1 beat … 4 bars) | Sound (synth preset) | Rhythm (the synth pattern, as ALGORITHM) | Strum |
-| **ARP** | MIXER | SYNTH (chords) | BASS | DRUMS (master of all drum voices) | MASTER |
+| **EDIT** | MIXER | SYNTH (chords) | BASS | DRUMS (master of all drum voices) | MASTER |
+| **EDIT**, again | DECOR (the creature) | Creature | Eyes | Backdrop | Extra |
+| **ARP** | **ARP** (the arpeggiator) | MODE (OFF, UP, DOWN, UP-DOWN, DOWN-UP, RANDOM, WALK, JUMP, PINKY, CHORD) | RATE (1/4, 1/8, 1/8 triplet, 1/16, 1/16 triplet, 1/32) | RANGE (1 to 4 octaves) | GATE (note length) |
+| **ARP**, again | **ARP 2** | PATTERN (10 rhythms laid over the arpeggio) | ACCENT (how much softer the plain notes are than the accents) | VOICES (MONO, POLY 2, 3, 4) | SPICE (random rests and octave jumps) |
 
 ## FM-1: buttons and shortcuts
 
@@ -37,14 +41,15 @@
 | **SAVE** (alone) | The creature in its bowl, the music heard from outside (muffled) |
 | **REC** | Record a loop: REC, play chords, REC again (REC blinks while recording) |
 | **PLAY** | Play / stop the loop (green while playing). No loop: stop / bring back the chord |
-| **HOME + SEQ / PLAY / ARP / SAVE** | A pirouette / the picture only / feed the creature / the lamp |
+| **HOME + SEQ / PLAY / ARP / SAVE** | A pirouette / the picture only / feed the creature / the lamp (the ARP button itself opens the arpeggiator) |
 | **Hold FX + SCL**, then **ARP / SEQ / PLAY / REC** | The creature tricks on their own buttons: lamp / pirouette / picture only / feed |
 | **HOME + OCT-** | SUS for the next chord: SUS2 → SUS4 → off (one-shot; recorded in loops and songs) |
 | **HOME + OCT+** | CPU meter as a banner for 6 s: load, peak since last time, dropouts (XRUNS) |
 | **HOME + SCL** | Scale on/off: GRID ↔ your last scale |
 | **HOME + LFO** | MIDI MAP: STANDARD → KEYSTEP 37 → OFF |
 | **HOME + EDIT** | MIDI channel: ALL → 1 → … → 16 |
-| **HOME + ENV** | MIDI OUT mode (USB), each press the next: **WHOLE NOTES** (the default: the chord and the bass root held and together) → AS PLAYED (every step, strum included) → **CLOCK ONLY** (no notes, only tempo, Start and Stop) |
+| **HOME + ENV** | MIDI OUT state (USB), each press the next: **WHOLE NOTES** (the default: the chord and the bass root held, on channel 1 and 2) → **WHOLE + BASS GROOVE** (the bass as its riff, on channel 2) → **WHOLE + ALL GROOVES** (also the synth groove, the chord notes again at every rhythm hit, on channel 3) → AS PLAYED (every step, strum included) → **CLOCK ONLY** (no notes, only tempo, Start and Stop) → WHOLE, BASS +1 OCT → WHOLE, BASS -1 OCT → PLAYED, BASS +1 OCT → PLAYED, BASS -1 OCT → ONE CHANNEL (everything on channel 1, bass at C0, drums at C1) → back. Chord = channel 1, bass = channel 2, synth groove = channel 3, drums = channel 10 (General MIDI) |
+| **MIDI foot controller** (jack; USB for CC 80-83 and program changes) | **CC 80** (also 83, 64-67) = PLAY / STOP, **CC 81** = previous song, **CC 82** = next song, a **program change 0-11** = song 1-12 (a loaded song starts nothing); **CC 11** (expression pedal) = master level. A CC or program change nothing maps is said on the screen: `MIDI IN  CC 14 = 127` |
 | **HOME + REC** (hold 3 s) | Reset to the first-start settings (countdown; let go = cancel) |
 | **SAVE + hold a white key** (C4–G5, 1.5 s) | Store the setup and its loop in song 1–12 |
 | **SAVE + tap a white key** (C4–G5) | Load song 1–12: it stops what plays and starts nothing; PLAY starts its loop, a key plays a chord |
@@ -101,12 +106,16 @@ Settings save themselves 4 s after the last change, when no chord is playing.
 
 - **MIDI IN jack (1/8"):** notes, CCs, clock. Channel: ALL or the one chosen (HOME + EDIT).
 - **USB in:** clock only (Ableton's tempo leads: GROOVE shows "SYNC"). USB notes are ignored on purpose.
-- **USB out:** the 4 chord notes and the bass, channel 1 (to record in Ableton), **and MIDI clock** (24 per quarter note, Start and Stop) while the rhythm or loop runs. Drums are not sent.
+- **USB out:** the chord on **channel 1**, the bass on **channel 2**, the synth groove and the arpeggiator on **channel 3** and the drums on **channel 10** (so a computer can record them on separate tracks), **and MIDI clock** (24 per quarter note, Start and Stop) while the rhythm or loop runs. HOME + ENV chooses what goes out.
 - **MIDI clock** from the jack or USB: Blop follows its tempo and beats; when it stops, Blop keeps the last tempo.
 
-## My defaults (my_setup.h)
+## Your own defaults (my_setup.h, optional)
 
-MIDI MAP = KEYSTEP 37 · Scale = GRID · Key = C · KeyStep notes +1 octave.
+A file `my_setup.h` next to `app.c` (it is not in the repository) can set the defaults of the first start and of HOME + REC: the MIDI MAP, the SCALE, the KEY, the MIDI OUT state and the octave added to the notes from the MIDI jack. See the comment in `app.c`.
+
+## Arpeggiator and songs
+
+The arpeggiator (ARP and ARP 2) belongs to each **song**: SAVE + hold a key stores its eight settings with the song, loading a song brings them back. A restart and a song stored before the arpeggiator existed have it OFF. It plays the notes of the chord you hold, on the same step grid as the drums (an outside MIDI clock leads it), in place of the chord's rhythm; the drums and the bass go on. VOICES MONO plays one note at a time, POLY 2 to 4 play that many together. The notes go out on MIDI channel 3.
 
 ## Backup (Blop v50 and later)
 

@@ -1,5 +1,32 @@
 # What changed since Blop 1.1.0
 
+## Later additions (v51 to v63)
+
+The full version-by-version log is in [VERSIONS.md](VERSIONS.md).
+
+- **Arpeggiator (v59 to v61):** the **ARP** button opens it. MODE (OFF, UP, DOWN, UP-DOWN, DOWN-UP, RANDOM, WALK, JUMP,
+  PINKY, CHORD), RATE (1/4 to 1/32, triplets included), RANGE (1 to 4 octaves), GATE; on ARP 2: PATTERN (10 rhythms laid
+  over the arpeggio, with rests, accents and quick repeats), ACCENT, VOICES (MONO, POLY 2 to 4) and SPICE (random rests
+  and octave jumps). It plays the chord you hold on the same step grid as the drums (an outside MIDI clock leads it).
+  Each song stores its own arpeggiator settings; a restart has it off.
+- **Rhythm pages and pads (v63):** the rhythms are now 32, in two pages of 16. **HOME + ALGORITHM** switches the page.
+  Page 2 starts with **PAD, PAD SWELL, PAD BREATH and PAD PULSE**: a chord tied across the bar line with a slow attack,
+  no pulse, latched like any rhythm (the drums and the bass go on). It also has SLOW PULSE, SOFT OFFBEAT, GALLOP, DOTTED,
+  CHOP, BOUNCE, PUSH, ONE DROP, SOFT QUARTERS, ROLLING, SHUFFLE 2 and LONG BREAK.
+- **A tidier menu (v62):** pressing a page button again goes to its second page, then back to the main page: **FX** (FX,
+  FX 2), **GLO** (DRUMS, DRUMS 2), **ARP** (ARP, ARP 2), **EDIT** (MIXER, DECOR). HOME + FX and HOME + GLO still work.
+  The mixer moved from ARP to EDIT.
+- **MIDI out on separate channels (v53 to v58):** the chord on channel 1, the bass on channel 2, the synth groove and the
+  arpeggiator on channel 3, the drums on channel 10 (General MIDI). HOME + ENV has ten states: whole notes (default),
+  whole notes + the bass groove, whole notes + all grooves, as played, clock only, bass octave shifts, and one channel
+  (everything on channel 1, bass at C0, drums at C1).
+- **MIDI foot controller (v51, v52):** CC 80 (also 83, 64 to 67) = PLAY / STOP, CC 81 / 82 = previous / next song,
+  program change 0 to 11 = song 1 to 12, CC 11 (expression pedal) = master level. It also works from USB. A CC or
+  program change that nothing maps is shown on the screen.
+- **Tests:** `tests/foot.txt`, `tests/midi_out_channels.txt`, `tests/arp.txt` and `tests/rhythm_pages.txt` join the others in
+  `tools/build_mac.sh` and in the GitHub workflow.
+- **Documentation:** the README, CREDITS and every guide are in English; the version log covers every version.
+
 ## Later additions (v34 to v50)
 
 The full version-by-version log is in [VERSIONS.md](VERSIONS.md).

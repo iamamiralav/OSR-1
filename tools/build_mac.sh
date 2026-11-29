@@ -34,6 +34,10 @@ docker run --rm --platform linux/amd64 \
         build/host/blop_host tests/scale.txt build/host > build/host/scale.log
         build/host/blop_host tests/sus.txt build/host > build/host/sus.log
         build/host/blop_host tests/loadstop.txt build/host > build/host/loadstop.log
+        build/host/blop_host tests/foot.txt build/host > build/host/foot.log
+        build/host/blop_host tests/midi_out_channels.txt build/host > build/host/midi_out_channels.log
+        build/host/blop_host tests/arp.txt build/host > build/host/arp.log
+        build/host/blop_host tests/rhythm_pages.txt build/host > build/host/rhythm_pages.log
         echo "simulator tests: ok"
         if [ -f .my_setup.h.aside ]; then mv .my_setup.h.aside my_setup.h; trap - EXIT; echo "my_setup.h: in"; fi
         python3 fm1-base/tools/build.py .'

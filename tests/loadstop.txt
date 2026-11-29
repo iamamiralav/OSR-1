@@ -73,3 +73,20 @@ expect active 0
 tap PLAY
 wait 300
 expect seqplay 1
+# the MIDI OUT state (HOME + ENV) belongs to the wiring: loading a song leaves it as it is
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 8
+press SAVE
+wait 40
+key 14 down
+wait 150
+key 14 up
+wait 100
+release SAVE
+wait 400
+expect mout 8

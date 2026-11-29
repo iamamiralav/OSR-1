@@ -111,7 +111,7 @@ static float rot_buf[64];
 
 /* ------------------------------------------------------------------ command queue (main loop -> render) --- */
 enum { CMD_SOUND, CMD_RHYTHM, CMD_CHORD, CMD_STOP, CMD_PARAMS, CMD_FX, CMD_GROOVE, CMD_DRUMS, CMD_BASS, CMD_MUFFLE,
-       CMD_BLIP, CMD_PANIC, CMD_SYNC, CMD_PROG, CMD_PROG_RUN, CMD_MIX, CMD_DRUMS2, CMD_FX2, CMD_MIDIMODE, CMD_GLIDE };
+       CMD_BLIP, CMD_PANIC, CMD_SYNC, CMD_PROG, CMD_PROG_RUN, CMD_MIX, CMD_DRUMS2, CMD_FX2, CMD_MIDIMODE, CMD_GLIDE, CMD_ARP };
 typedef struct {
     uint8_t t;
     union {
@@ -131,6 +131,7 @@ typedef struct {
         struct { float s, c, t, b; } d2;               /* the second drum page's levels */
         struct { float rot, ch, pl, hl; } f2;          /* FX page 2 */
         uint8_t mm;                                    /* the MIDI out mode: 0 as played, 1 whole notes */
+        uint8_t ar[8];                                 /* the arpeggiator: mode rate range gate voices swing ratchet spice */
     } u;
 } cmd_t;
 #define QN 16u
@@ -230,6 +231,10 @@ static struct {
     float pg_glide;                     /* GLIDE (seconds) between the loop's chords */
     float clk_left;                     /* MIDI clock out: samples to the next pulse */
     uint8_t clk_on;                     /* the clock is running (a Start went out) */
+    uint8_t msyn, mg[4];                          /* v58: the synth's groove on channel 3: each rhythm hit's notes (mg), beside the whole chord on channel 1 */
+    uint8_t mbriff;                               /* v57: the bass goes out as its groove (each hit) while the chord is whole notes */
+    uint8_t mone;                                 /* v56: ONE CHANNEL: the chord, the bass and the drums all on channel 1 (their pitches stay apart: bass C0, drums C1, chord C2 up) */
+    int8_t moct;                                  /* v54: the MIDI out bass an octave up (12) or down (-12), the sound as it is */
     uint8_t mv[4], mb, mvel, mwhole, mnone;       /* mwhole: MIDI out sends the chord as whole notes, not each rhythm step */
     volatile int last_hit;
     volatile uint32_t last_hit_ms;
@@ -238,6 +243,13 @@ static struct {
     uint8_t pg_on, pg_n, pg_buf, pg_steps, pg_cnt, pg_rnd;   /* pg_rnd: the next chord a random other one */
     uint8_t pg_same;                    /* v47: the chord that just came is the one that played (F#m | D | B | F#m, the loop wraps into F#m): this step gets a hit */
     volatile int pg_i;
+    /* v59: the arpeggiator. It plays the chord's notes one (mono) or a few (poly) at a time on the step grid, in place of the chord's rhythm hits */
+    uint8_t arp_on, arp_mode, arp_rate, arp_range, arp_vox, arp_pat, arp_hit, arp_pi, arp_rest, aq_n, arp_n;
+    float arp_gate, arp_acc, arp_spice, arp_ph, arp_rem, arp_idx;
+    uint32_t arp_k;
+    float an[4], ag[4], arp_grp[4];     /* the chord's notes; each voice's level (a muted voice 0); the notes just played */
+    float aq_d[16];                     /* the ticks to come: samples until each; aq_r: a repeat of a ratchet */
+    uint8_t aq_r[16];
 } E;
 /* the progression's chords, written by the main loop into the buffer the render is not reading (two of them) */
 #define PG_MAX 32                         /* (16 chords played there and back: ping-pong) */
@@ -321,6 +333,14 @@ void eng_params(float bpm, float cut_hz, float q, float side, int drums_on)
     c.u.p.bpm = bpm; c.u.p.cut = cut_hz; c.u.p.q = q; c.u.p.side = side; c.u.p.drums = (uint8_t)drums_on;
     push(&c);
 }
+void eng_arp(int mode, int rate, int range, int gate, int voices, int pattern, int accent, int spice)
+{
+    cmd_t c;
+    c.t = CMD_ARP;
+    c.u.ar[0] = (uint8_t)mode; c.u.ar[1] = (uint8_t)rate; c.u.ar[2] = (uint8_t)range; c.u.ar[3] = (uint8_t)gate;
+    c.u.ar[4] = (uint8_t)voices; c.u.ar[5] = (uint8_t)pattern; c.u.ar[6] = (uint8_t)accent; c.u.ar[7] = (uint8_t)spice;
+    push(&c);
+}
 void eng_midi_mode(int mode)
 {
     cmd_t c;
@@ -380,7 +400,8 @@ static uint32_t now_ms(void) { return (uint32_t)((float)E.samples * (1000.0f / S
 static void set_notes(const float *notes, float bass, float glide_chunks)
 {
     int i;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 4; i++) E.an[i] = notes[i];
+    for (i = 0; i < 4 && !E.arp_on; i++) {      /* (the arpeggiator sets the voices itself at each tick) */
         voice_t *v = &E.v[i];
         v->target = notes[i];
         if (glide_chunks < 1.0f) { v->m = notes[i]; v->inc = 0.0f; }
@@ -409,12 +430,38 @@ static void excite(voice_t *v, float bright)
 /* The notes go out as they sound: rhythm, strum, latch, glide (a glide = the new notes, legato). The chord's four
  * voices and the bass, all on channel 1, by USB (the FM-1 has no MIDI out jack). 0xFF: no note on. */
 #define MIDI_NONE 0xFFu
-static void midi_on(uint8_t n, uint8_t v)
+/* v53: the chord's voices on channel 1, the bass on channel 2, the drums on channel 10 (General MIDI notes), so a computer can record them apart */
+#define MCH_CHORD 0u
+#define MCH_BASS (E.mone ? 0u : 1u)
+#define MCH_DRUMS (E.mone ? 0u : 9u)
+#define MCH_SYNG 2u
+static void midi_on(uint8_t n, uint8_t v, uint8_t ch)
 {
     if (plat_midi_out_room(TO_USB) < 8u) return;      /* keep room for the note-offs we owe */
-    plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)n << 16 | (uint32_t)v << 24, TO_USB);
+    plat_midi_send(0x09u | (0x90u | ch) << 8 | (uint32_t)n << 16 | (uint32_t)v << 24, TO_USB);
 }
-static void midi_off(uint8_t n) { plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)n << 16 | 64u << 24, TO_USB); }
+static void midi_off(uint8_t n, uint8_t ch) { plat_midi_send(0x08u | (0x80u | ch) << 8 | (uint32_t)n << 16 | 64u << 24, TO_USB); }
+static uint8_t md_note[8];                           /* the drums: a note per voice, its note-off a few ms later */
+static uint16_t md_left[8];
+static uint8_t md_any;
+static void midi_drum(int slot, uint8_t note, float v)
+{
+    int vel = (int)(35.0f + 92.0f * (v > 1.0f ? 1.0f : v));
+    if (E.mnone) return;                              /* clock only: no notes */
+    if (md_left[slot]) midi_off(md_note[slot], MCH_DRUMS);
+    midi_on(note, (uint8_t)vel, MCH_DRUMS);
+    md_note[slot] = note; md_left[slot] = (uint16_t)(0.04f * SR); md_any = 1;
+}
+static void midi_drums_tick(void)                     /* each sample while a drum note is out */
+{
+    int k, left = 0;
+    for (k = 0; k < 8; k++)
+        if (md_left[k]) {
+            if (--md_left[k] == 0u) midi_off(md_note[k], MCH_DRUMS);
+            else left = 1;
+        }
+    md_any = (uint8_t)left;
+}
 static uint8_t midi_note(float m)
 {
     int n = (int)(m + 0.5f);
@@ -431,27 +478,63 @@ static void midi_voice_on(int i)
     uint8_t n = midi_note(E.v[i].target);
     if (E.mnone) return;                              /* clock only: no notes */
     if (E.mwhole && E.mv[i] == n) return;             /* whole notes: it is sounding already, a rhythm step does not retrigger it */
-    if (E.mv[i] != MIDI_NONE) midi_off(E.mv[i]);
-    midi_on(n, E.mvel);
+    if (E.mv[i] != MIDI_NONE) midi_off(E.mv[i], MCH_CHORD);
+    midi_on(n, E.mvel, MCH_CHORD);
     E.mv[i] = n;
 }
 static void midi_bass_on(void)
 {
     uint8_t n;
     if (E.bsound == BASS_OFF || E.mnone) return;
-    n = midi_note(E.btarget + (E.mwhole ? 0.0f : (float)E.boff));    /* whole notes: the bass's root, held, not its riff */
-    if (E.mwhole && E.mb == n) return;
-    if (E.mb != MIDI_NONE) midi_off(E.mb);
-    midi_on(n, E.mvel);
+    n = midi_note(E.btarget + (E.mwhole && !E.mbriff ? 0.0f : (float)E.boff) + (float)E.moct);    /* whole notes: the bass's root, held, not its riff (unless BASS GROOVE) */
+    if (E.mwhole && !E.mbriff && E.mb == n) return;
+    if (E.mb != MIDI_NONE) midi_off(E.mb, MCH_BASS);
+    midi_on(n, E.mvel, MCH_BASS);
     E.mb = n;
 }
-static void midi_bass_off(void) { if (E.mb != MIDI_NONE) { midi_off(E.mb); E.mb = MIDI_NONE; } }
+static void midi_bass_off(void) { if (E.mb != MIDI_NONE) { midi_off(E.mb, MCH_BASS); E.mb = MIDI_NONE; } }
+static void midi_gv_on(int i)                          /* v58: the synth groove: this voice's note on channel 3 at each hit */
+{
+    uint8_t n = midi_note(E.v[i].target);
+    if (E.mnone) return;
+    if (E.mg[i] != MIDI_NONE) midi_off(E.mg[i], MCH_SYNG);
+    midi_on(n, E.mvel, MCH_SYNG);
+    E.mg[i] = n;
+}
+static void midi_gv_off(void)
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        if (E.mg[i] != MIDI_NONE) { midi_off(E.mg[i], MCH_SYNG); E.mg[i] = MIDI_NONE; }
+}
+static void midi_arp_on(int i)                         /* v59: the arpeggiator's voice i: its note on channel 3 */
+{
+    uint8_t n;
+    if (E.mnone || E.ag[i] <= 0.0f) return;
+    n = midi_note(E.v[i].target);
+    if (E.mg[i] != MIDI_NONE) midi_off(E.mg[i], MCH_SYNG);
+    midi_on(n, E.mvel, MCH_SYNG);
+    E.mg[i] = n;
+}
+static void midi_arp_chord(void)                       /* whole notes: the chord stays on channel 1 under the arpeggio */
+{
+    int i;
+    if (!E.mwhole || E.mnone || !E.active) return;
+    for (i = 0; i < 4; i++) {
+        uint8_t n = midi_note(E.an[i]);
+        if (E.mv[i] == n) continue;
+        if (E.mv[i] != MIDI_NONE) midi_off(E.mv[i], MCH_CHORD);
+        midi_on(n, E.mvel ? E.mvel : 90u, MCH_CHORD);
+        E.mv[i] = n;
+    }
+}
 static void midi_chord_off(void)
 {
     int i;
     for (i = 0; i < 4; i++)
-        if (E.mv[i] != MIDI_NONE) { midi_off(E.mv[i]); E.mv[i] = MIDI_NONE; }
+        if (E.mv[i] != MIDI_NONE) { midi_off(E.mv[i], MCH_CHORD); E.mv[i] = MIDI_NONE; }
     if (E.bmotif == MOTIF_SUIT) midi_bass_off();
+    midi_gv_off();
 }
 /* the chord changed under held notes (a glide): the new notes, legato: the new ones on before the old ones off (a
  * synthesizer's glide, set to legato, slides between them), the notes in both left alone */
@@ -465,16 +548,17 @@ static void midi_retarget(void)
 {
     uint8_t old[5], neu[5];
     int i, n = 0;
+    if (E.arp_on) { midi_arp_chord(); return; }
     for (i = 0; i < 4; i++) {
         old[i] = E.mv[i];
         neu[i] = E.mv[i] == MIDI_NONE ? MIDI_NONE : midi_note(E.v[i].target);
     }
     old[4] = E.mb;
-    neu[4] = E.mb == MIDI_NONE || E.bsound == BASS_OFF ? MIDI_NONE : midi_note(E.btarget + (E.mwhole ? 0.0f : (float)E.boff));
+    neu[4] = E.mb == MIDI_NONE || E.bsound == BASS_OFF ? MIDI_NONE : midi_note(E.btarget + (E.mwhole && !E.mbriff ? 0.0f : (float)E.boff) + (float)E.moct);
     for (i = 0; i < 5; i++)
-        if (neu[i] != MIDI_NONE && !midi_in_set(old, 5, neu[i]) && !midi_in_set(neu, i, neu[i])) { midi_on(neu[i], E.mvel); n++; }
+        if (neu[i] != MIDI_NONE && !midi_in_set(old, 5, neu[i]) && !midi_in_set(neu, i, neu[i])) { midi_on(neu[i], E.mvel, i == 4 ? MCH_BASS : MCH_CHORD); n++; }
     for (i = 0; i < 5; i++)
-        if (old[i] != MIDI_NONE && !midi_in_set(neu, 5, old[i]) && !midi_in_set(old, i, old[i])) midi_off(old[i]);
+        if (old[i] != MIDI_NONE && !midi_in_set(neu, 5, old[i]) && !midi_in_set(old, i, old[i])) midi_off(old[i], i == 4 ? MCH_BASS : MCH_CHORD);
     for (i = 0; i < 4; i++) E.mv[i] = neu[i];
     E.mb = neu[4];
     (void)n;
@@ -498,19 +582,21 @@ static void hit(float vel, float gate_s, float atk)
     E.rel_s = (E.rh.hold ? p->rel : fm_minf(p->rel, 0.3f)) * SR;
     E.fenv = 1.0f;
     E.ienv = 1.0f;
-    if (E.bmotif == MOTIF_SUIT || E.bmotif == MOTIF_TENUE) E.bfenv = 1.0f;
+    if ((E.bmotif == MOTIF_SUIT || E.bmotif == MOTIF_TENUE) && !E.arp_hit) E.bfenv = 1.0f;
     E.mvel = (uint8_t)(30.0f + 97.0f * fm_minf(1.0f, vel));
     for (i = 0; i < 4; i++) {           /* strum: the voices start one after the other, low to high */
         E.sdel[i] = E.strum * 0.032f * SR * (float)i;
         if (E.sdel[i] > 0.0f) {
             E.sg[i] = 0.0f;
-            if (E.mwhole) midi_voice_on(i);      /* whole notes: the strum stays inside, MIDI gets the chord together */
+            if (E.mwhole && !E.arp_hit) midi_voice_on(i);      /* whole notes: the strum stays inside, MIDI gets the chord together */
         } else {
             if (p->engine == ENGINE_PLUCK) excite(&E.v[i], p->bright);
-            midi_voice_on(i);
+            if (!E.arp_hit) midi_voice_on(i);
         }
+        if (E.arp_hit) midi_arp_on(i);
+        else if (E.msyn) midi_gv_on(i);       /* v58: the groove channel gets every hit, the strum or not */
     }
-    if (E.bmotif == MOTIF_SUIT) midi_bass_on();
+    if (E.bmotif == MOTIF_SUIT && !E.arp_hit) midi_bass_on();
     E.last_hit = vel > 0.8f ? 1 : 2;
     E.last_hit_ms = now_ms();
 }
@@ -524,6 +610,7 @@ static float step_len(int i)
 static void start_transport(void)
 {
     E.running = 1;
+    E.arp_ph = 0.0f;
     if (!E.clocked) { E.step = 0; E.step_left = 0.0f; return; }
     {   /* in time with the clock: the step under way, now, if it began less than 30 ms ago; else the next one */
         int prev = (E.step + 15) & 15;
@@ -533,7 +620,7 @@ static void start_transport(void)
 }
 
 /* the transport runs while chords play a rhythm (with the drums), or the bass a motif */
-static int need_run(void) { return E.active && (!E.rh.hold || E.bmotif >= MOTIF_CONTRE || E.pg_on); }   /* rhythm OFF: no drums */
+static int need_run(void) { return E.active && (!E.rh.hold || E.bmotif >= MOTIF_CONTRE || E.pg_on || E.arp_on); }   /* rhythm OFF: no drums */
 static void check_run(void)
 {
     if (need_run()) { if (!E.running) start_transport(); }
@@ -679,6 +766,105 @@ static void bass_hit(float gate_s, int off, int acc)
 }
 
 static void chord_cmd(const float *notes, float bass, float glide);
+/* ---- v59 arpeggiator. The ticks are laid on the step grid (so an outside MIDI clock leads them, as it leads the drums): on_step
+ * puts each tick of its step on a short queue (samples to wait), and the render fires them at the start of a 32-sample chunk,
+ * where the pitches are set (under 0.7 ms of jitter). A tick picks its notes by the mode from the chord's notes over RANGE octaves. */
+/* the rhythm over the ticks (16 of them, then again): . rest, x a note, X an accent, r a note and a quick repeat */
+#define NARPPAT 10
+static const char *const ARP_PAT[NARPPAT] = {
+    "XxxxXxxxXxxxXxxx", "X.x.X.x.X.x.X.x.", ".x.x.x.x.x.x.x.x", "X..x..x.X..x..x.", "Xx.xXx.xXx.xXx.x",
+    "X.xxx.xxX.xxx.xx", "Xx.x.xx.X.xx.x.x", "X.xrX.xrX.xrX.xr", "X..xx..xX..xx..x", "X...x...X..x.x.."};
+static void arp_fire(int code)
+{
+    int rep = code & 1, accent = code & 2, half = code & 4;
+    int j, V = E.arp_vox, L, b = 0;
+    float s[4], t, d = 60.0f / E.bpm / 4.0f * SR, per, comp;
+    static const float PER[6] = {4.0f, 2.0f, 2.6666667f, 1.0f, 1.3333334f, 0.5f};
+    uint32_t k;
+    if (!rep) {
+        for (j = 0; j < 4; j++) s[j] = E.an[j];
+        for (j = 1; j < 4; j++) { int q = j; while (q > 0 && s[q - 1] > s[q]) { t = s[q]; s[q] = s[q - 1]; s[q - 1] = t; q--; } }
+        L = 4 * (int)E.arp_range;
+        k = E.arp_k++;
+        E.arp_rest = (uint8_t)(E.arp_spice > 0.0f && rndu() < E.arp_spice * 0.3f);
+        if (E.arp_rest) return;
+        switch (E.arp_mode) {
+        case 1: b = (int)(k % (uint32_t)L); break;                                    /* UP */
+        case 2: b = L - 1 - (int)(k % (uint32_t)L); break;                            /* DOWN */
+        case 3: case 4: {                                                             /* UP-DOWN, DOWN-UP (the ends once) */
+            int p = L > 1 ? 2 * L - 2 : 1, q = (int)(k % (uint32_t)p);
+            b = q < L ? q : p - q;
+            if (E.arp_mode == 4) b = L - 1 - b;
+            break;
+        }
+        case 5: b = (int)(rndu() * (float)L); if (b >= L) b = L - 1; break;           /* RANDOM */
+        case 6: {                                                                     /* WALK: a step up or down, or stay */
+            float r = rndu();
+            E.arp_idx += r < 0.4f ? -1.0f : r < 0.8f ? 1.0f : 0.0f;
+            if (E.arp_idx < 0.0f) E.arp_idx = 1.0f;
+            if (E.arp_idx > (float)(L - 1)) E.arp_idx = (float)(L - 2 < 0 ? 0 : L - 2);
+            b = (int)E.arp_idx;
+            break;
+        }
+        case 7: { int q = (int)(k % (uint32_t)L); b = (q & 1) ? L - 1 - (q >> 1) : q >> 1; break; }   /* JUMP: low, high, 2nd, 2nd highest ... */
+        case 8: b = (k & 1u) ? L - 1 : (L > 1 ? (int)((k >> 1) % (uint32_t)(L - 1)) : 0); break;       /* PINKY: the top note between each */
+        default: break;
+        }
+        if (E.arp_mode == 9) {                                                        /* CHORD: the whole chord, each tick an octave higher in RANGE */
+            for (j = 0; j < 4; j++) E.arp_grp[j] = s[j] + 12.0f * (float)(k % (uint32_t)E.arp_range);
+            V = 4;
+        } else {
+            float oct = E.arp_spice > 0.0f && rndu() < E.arp_spice * 0.25f ? 12.0f : 0.0f;
+            for (j = 0; j < V; j++) { int ix = b + j; E.arp_grp[j] = s[ix & 3] + 12.0f * (float)(ix >> 2) + oct; }
+        }
+        E.arp_n = (uint8_t)V;
+    } else if (E.arp_rest) return;
+    V = E.arp_n;
+    comp = V == 1 ? 2.0f : V == 2 ? 1.4f : V == 3 ? 1.15f : 1.0f;
+    for (j = 0; j < 4; j++) {
+        voice_t *v = &E.v[j];
+        if (j < V) { v->m = v->target = E.arp_grp[j]; v->inc = 0.0f; E.ag[j] = comp; }
+        else E.ag[j] = 0.0f;
+    }
+    per = PER[E.arp_rate] / (half ? 2.0f : 1.0f);
+    {
+        float strum = E.strum, g = per * d * (0.08f + 0.94f * E.arp_gate);
+        E.strum = 0.0f; E.arp_hit = 1;
+        hit(accent ? 1.0f : 0.85f - 0.35f * E.arp_acc, g, fm_minf(E.p.atk, 0.006f));
+        E.arp_hit = 0; E.strum = strum;
+    }
+    midi_arp_chord();
+}
+static void arp_sched(float sl)
+{
+    static const float PER[6] = {4.0f, 2.0f, 2.6666667f, 1.0f, 1.3333334f, 0.5f};
+    float per = PER[E.arp_rate];
+    if (E.step == 0 && E.arp_rate != 3u && 0) E.arp_ph = 0.0f;
+    if (E.step == 0) E.arp_ph = 0.0f;           /* each bar from its first step: triplets come out even */
+    while (E.arp_ph < 1.0f && E.aq_n + 2 <= 16) {
+        char c = ARP_PAT[E.arp_pat][E.arp_pi & 15u];
+        float at = (E.arp_ph) * sl - E.arp_rem;
+        E.arp_pi = (uint8_t)((E.arp_pi + 1u) & 15u);
+        if (c != '.') {
+            E.aq_d[E.aq_n] = at; E.aq_r[E.aq_n] = (uint8_t)((c == 'X' ? 2 : 0) | (c == 'r' ? 4 : 0)); E.aq_n++;
+            if (c == 'r') { E.aq_d[E.aq_n] = at + 0.5f * per * sl; E.aq_r[E.aq_n] = 5; E.aq_n++; }
+        }
+        E.arp_ph += per;
+    }
+    E.arp_ph -= 1.0f;
+    if (E.arp_ph < 0.0f) E.arp_ph = 0.0f;
+}
+static void arp_service(uint32_t cn)
+{
+    uint32_t k, w = 0, n = E.aq_n;
+    for (k = 0; k < n; k++) {
+        float d = E.aq_d[k];
+        uint8_t r = E.aq_r[k];
+        if (d < 0.5f * (float)CHUNK) { if (E.active && E.arp_on) arp_fire(r); }
+        else { E.aq_d[w] = d - (float)cn; E.aq_r[w] = r; w++; }
+    }
+    E.aq_n = (uint8_t)w;
+}
 static uint8_t chord_by_step;           /* the loop's chord change on a rhythm step: the step's own hit follows */
 static void on_step(void)
 {
@@ -711,22 +897,26 @@ static void on_step(void)
             E.k_gain = E.dr.k[i] * E.dk;
             E.duck_atk = 1;
             kick = 1;
+            midi_drum(0, 36, E.dr.k[i]);
         }
         if (E.dr.h[i] > 0.0f) {
             E.h_env = 1.0f;
             E.h_gain = E.dr.h[i] * E.dh * (0.85f + 0.15f * rndu());
             E.h_dec = fm_expf(-1.0f / (fm_maxf(0.003f, E.dr.open[i] ? E.dr.kit.h_open : E.dr.kit.h_closed) * SR));
+            midi_drum(1, E.dr.open[i] ? 46 : 42, E.dr.h[i]);
         }
-        if (E.dr.r[i] > 0.0f) { E.r_env = 1.0f; E.r_gain = E.dr.r[i] * E.dr_l; E.r_ph1 = E.r_ph2 = 0.0f; }
-        if (E.dr.s[i] > 0.0f) { E.sn_env = E.sn_te = 1.0f; E.sn_gain = E.dr.s[i] * E.dsn; E.sn_ph1 = E.sn_ph2 = 0.0f; }
-        if (E.dr.c[i] > 0.0f) { E.cl_age = 0u; E.cl_tail = 1.0f; E.cl_gain = E.dr.c[i] * E.dcl; }
+        if (E.dr.r[i] > 0.0f) { E.r_env = 1.0f; E.r_gain = E.dr.r[i] * E.dr_l; E.r_ph1 = E.r_ph2 = 0.0f; midi_drum(2, 37, E.dr.r[i]); }
+        if (E.dr.s[i] > 0.0f) { E.sn_env = E.sn_te = 1.0f; E.sn_gain = E.dr.s[i] * E.dsn; E.sn_ph1 = E.sn_ph2 = 0.0f; midi_drum(3, 38, E.dr.s[i]); }
+        if (E.dr.c[i] > 0.0f) { E.cl_age = 0u; E.cl_tail = 1.0f; E.cl_gain = E.dr.c[i] * E.dcl; midi_drum(4, 39, E.dr.c[i]); }
         if (E.dr.t[i] > 0.0f) {          /* an accent a fourth higher than a soft hit */
             E.tm_env = E.tm_drop = 1.0f; E.tm_gain = E.dr.t[i] * E.dtm; E.tm_ph = 0.0f;
             E.tm_pitch = E.dr.t[i] > 0.8f ? 1.335f : 1.0f;
+            midi_drum(5, E.dr.t[i] > 0.8f ? 48 : 45, E.dr.t[i]);
         }
-        if (E.dr.b[i] > 0.0f) { E.cb_env = 1.0f; E.cb_gain = E.dr.b[i] * E.dbl; E.cb_p1 = E.cb_p2 = 0.0f; }
+        if (E.dr.b[i] > 0.0f) { E.cb_env = 1.0f; E.cb_gain = E.dr.b[i] * E.dbl; E.cb_p1 = E.cb_p2 = 0.0f; midi_drum(6, 56, E.dr.b[i]); }
     }
-    if (E.active && !E.rh.hold) {
+    if (E.active && E.arp_on) arp_sched(sl);
+    if (E.active && !E.rh.hold && !E.arp_on) {
         float v = E.rh.v[i];
         int nlen = E.rh.len[i];
         if (E.pg_same) { if (v < 0.9f) v = 0.9f; if (nlen < 2) nlen = 2; E.pg_same = 0; }   /* (v47: the bar of a repeated chord starts with a hit) */
@@ -766,8 +956,9 @@ static void chord_cmd(const float *notes, float bass, float glide)
         set_notes(notes, bass, 0.0f);
         E.fade_left = 0.0f;
         E.pending = 0;
-        if (E.rh.hold) hit(1.0f, 1e9f, 0.0f);
+        if (E.rh.hold && !E.arp_on) hit(1.0f, 1e9f, 0.0f);
         if (E.bmotif == MOTIF_TENUE) bass_hit(1e9f, 0, 0);
+        if (E.arp_on) { E.arp_k = 0; E.arp_pi = 0; E.arp_ph = 0.0f; E.aq_n = 0; midi_arp_chord(); }
         check_run();
         return;
     }
@@ -780,14 +971,14 @@ static void chord_cmd(const float *notes, float bass, float glide)
         E.pending = 0;
         E.fade_left = 0.0f;
         set_notes(notes, bass, 0.0f);
-        if (!chord_by_step) hit(E.vel, fm_maxf(E.gate_left, SR * 0.04f), 0.0f);
+        if (!chord_by_step && !E.arp_on) hit(E.vel, fm_maxf(E.gate_left, SR * 0.04f), 0.0f);
         return;
     }
     if (E.e > 0.002f) {                 /* a quick fade, then the new chord as a fresh hit */
         copy(E.pend_notes, notes, sizeof E.pend_notes);
         E.pend_bass = bass;
         E.pending = 1;
-        E.retrig = E.stage >= 1 && E.stage <= 3;
+        E.retrig = E.stage >= 1 && E.stage <= 3 && !E.arp_on;
         if (E.fade_left <= 0.0f) E.fade_left = E.fade_len;
     } else {
         set_notes(notes, bass, 0.0f);
@@ -804,7 +995,7 @@ static void run_commands(void)
         case CMD_RHYTHM:
             E.rh = c->u.r;
             if (E.active) {
-                if (E.rh.hold) hit(1.0f, 1e9f, 0.0f);
+                if (E.rh.hold && !E.arp_on) hit(1.0f, 1e9f, 0.0f);
                 else E.gate_left = 0.0f;
             }
             check_run();
@@ -826,11 +1017,51 @@ static void run_commands(void)
             break;
         case CMD_GLIDE: E.pg_glide = c->u.m; break;
         case CMD_MIDIMODE:
-            E.mwhole = c->u.mm == 0u; E.mnone = c->u.mm == 2u;
+            {   static const uint8_t MM_SYN[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 1};      /* v58: state 9: whole chords, the bass groove and the synth groove */
+                static const uint8_t MM_BRIFF[10] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1};     /* v57: state 8: whole chords, the bass as its groove */
+                static const uint8_t MM_MODE[10] = {0, 1, 2, 0, 0, 1, 1, 0, 0, 0};         /* v54: the state: 0 whole, 1 as played, 2 clock only, 3 whole + bass up, 4 whole + down, 5 as played + up, 6 down, 7 (v56) one channel: whole, bass down */
+                static const int8_t MM_OCT[10] = {0, 0, 0, 12, -12, 12, -12, -12, 0, 0};
+                uint8_t s7 = c->u.mm > 9u ? 0u : c->u.mm, one = s7 == 7u;
+                if (E.msyn != MM_SYN[s7]) { midi_gv_off(); E.msyn = MM_SYN[s7]; }
+                if (E.mbriff != MM_BRIFF[s7]) { midi_bass_off(); E.mbriff = MM_BRIFF[s7]; }
+                if (E.mone != one) {                                                  /* (the channel changes: what sounds is ended on the old one) */
+                    int dk;
+                    midi_chord_off(); midi_bass_off();
+                    for (dk = 0; dk < 8; dk++) if (md_left[dk]) { midi_off(md_note[dk], MCH_DRUMS); md_left[dk] = 0; }
+                    md_any = 0;
+                    E.mone = one;
+                }
+                if (E.moct != MM_OCT[s7]) midi_bass_off();                           /* (the bass note out was the other octave's) */
+                E.moct = MM_OCT[s7];
+                E.mwhole = MM_MODE[s7] == 0u; E.mnone = MM_MODE[s7] == 2u;
+            }
             if (E.mnone) { midi_chord_off(); midi_bass_off(); }   /* clock only: whatever still sounds is ended */
             break;
         case CMD_FX2: E.rot = c->u.f2.rot; E.ch2 = c->u.f2.ch; E.plate = c->u.f2.pl; E.hall = c->u.f2.hl; break;
         case CMD_FX: E.rev = c->u.f.rev; E.del = c->u.f.del; E.trem = c->u.f.trem; E.chorus = c->u.f.chorus; rv_decay(E.rev); break;
+        case CMD_ARP: {
+            uint8_t was = E.arp_on, m = c->u.ar[0] > 9u ? 9u : c->u.ar[0];
+            E.arp_mode = m;
+            E.arp_rate = c->u.ar[1] > 5u ? 3u : c->u.ar[1];
+            E.arp_range = c->u.ar[2] < 1u ? 1u : c->u.ar[2] > 4u ? 4u : c->u.ar[2];
+            E.arp_gate = (float)(c->u.ar[3] > 100u ? 100u : c->u.ar[3]) * 0.01f;
+            E.arp_vox = c->u.ar[4] < 1u ? 1u : c->u.ar[4] > 4u ? 4u : c->u.ar[4];
+            E.arp_pat = c->u.ar[5] >= NARPPAT ? 0u : c->u.ar[5];
+            E.arp_acc = (float)(c->u.ar[6] > 100u ? 100u : c->u.ar[6]) * 0.01f;
+            E.arp_spice = (float)(c->u.ar[7] > 100u ? 100u : c->u.ar[7]) * 0.01f;
+            E.arp_on = m != 0u;
+            if (E.arp_on && !was) { E.arp_k = 0; E.arp_pi = 0; E.arp_ph = 0.0f; E.aq_n = 0; E.arp_idx = 0.0f; }
+            if (!E.arp_on && was) {                       /* back to the chord's own rhythm */
+                int q;
+                E.aq_n = 0;
+                for (q = 0; q < 4; q++) { E.ag[q] = 1.0f; E.v[q].target = E.v[q].m = E.an[q]; E.v[q].inc = 0.0f; }
+                midi_gv_off();
+                if (E.active) { if (E.rh.hold) hit(1.0f, 1e9f, 0.0f); else E.gate_left = 0.0f; }
+            }
+            if (E.arp_on && E.active) midi_arp_chord();
+            check_run();
+            break;
+        }
         case CMD_MUFFLE: E.muf_t = c->u.m; break;
         case CMD_BLIP:
             E.bl_kind = c->u.blip; E.bl_env = 1.0f; E.bl_ph = E.bl_ph2 = 0.0f;
@@ -924,7 +1155,7 @@ void eng_init(void)
     E.fade_len = 0.012f * SR;                /* v45: 12 ms (was 4): a low chord faded in 4 ms ended with a thump */
     E.last_step = -1;
     E.gatem = 1.0f;
-    for (i = 0; i < 4; i++) E.mv[i] = MIDI_NONE;
+    for (i = 0; i < 4; i++) { E.mv[i] = MIDI_NONE; E.mg[i] = MIDI_NONE; }
     E.mb = MIDI_NONE;
     E.dr.kit.k_base = 62.0f; E.dr.kit.k_sweep = 95.0f; E.dr.kit.k_pdec = 0.018f; E.dr.kit.k_dec = 0.052f;
     E.dr.kit.k_drive = 1.6f; E.dr.kit.h_tone = 0.5f; E.dr.kit.h_closed = 0.016f; E.dr.kit.h_open = 0.09f;
@@ -933,7 +1164,8 @@ void eng_init(void)
     E.dr.kit.tm_f = 110.0f; E.dr.kit.tm_dec = 0.28f; E.dr.kit.cb_dec = 0.22f;
     E.dsn = E.dcl = E.dtm = E.dbl = 0.7f;
     E.bsound = BASS_ROND; E.blevel = 0.6f; E.bcut = 600.0f;
-    for (i = 0; i < 4; i++) E.sg[i] = 1.0f;
+    for (i = 0; i < 4; i++) { E.sg[i] = 1.0f; E.ag[i] = 1.0f; }
+    E.arp_rate = 3u; E.arp_range = 2u; E.arp_vox = 1u; E.arp_acc = 0.4f; E.arp_gate = 0.55f;
     E.dl_time = 0.75f * 60.0f / 118.0f * SR;
     E.jc_dl = E.jc_dr = 0.0035f * SR;
     E.syn_t = E.syn_g = E.mst_t = E.mst_g = 1.0f;
@@ -1050,6 +1282,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
             float inc1[4], inc2[4], inc3[4], incc[4], incm[4], ksL[4], binc;
             float wob = p->wob * 0.01f * fm_sin_turns(E.wob_ph), fc, ch1, ch2, phc, tp_t, rv_m1, rv_m3;
             E.wob_ph += p->wob_rate * (float)cn / SR;
+            if (E.aq_n) arp_service(cn);
             if (E.wob_ph >= 1.0f) E.wob_ph -= 1.0f;
             for (i = 0; i < 4; i++) {           /* pitches for this chunk */
                 voice_t *v = &E.v[i];
@@ -1192,12 +1425,14 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                 /* transport */
                 if (E.running || E.clocked) {
                     if (E.step_left <= 0.0f) {
+                        E.arp_rem = (float)(c0 + cn - s);
                         if (E.running) on_step();
                         E.step_left += step_len(E.step);
                         E.step = (E.step + 1) & 15;
                     }
                     E.step_left -= 1.0f;
                 }
+                if (md_any) midi_drums_tick();
                 if (E.running && !E.clocked) {     /* MIDI clock out */
                     if (!E.clk_on) { E.clk_on = 1; E.clk_left = 0.0f; midi_rt(0xFAu); }
                     if (E.clk_left <= 0.0f) { midi_rt(0xF8u); E.clk_left += SR * 2.5f / E.bpm; }
@@ -1215,6 +1450,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                     E.gate_left -= 1.0f;
                     if (E.gate_left <= 0.0f) {
                         E.stage = 4;
+                        if (E.msyn || E.arp_on) midi_gv_off();          /* (the groove's notes end with each hit) */
                         if (!E.mwhole || !E.active) midi_chord_off();   /* whole notes: only when the chord stops, not at each step */
                         rC = fm_expf(-1.0f / (fm_maxf(0.004f, E.rel_s / SR) * SR * 0.25f));
                     }
@@ -1288,6 +1524,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                         if (E.sdel[i] <= 0.0f) E.sg[i] = fm_minf(1.0f, E.sg[i] + 0.004f);
                         vo *= E.sg[i];
                     }
+                    vo *= E.ag[i];
                     sum += vo;
                 }
                 sum += p->noise * rnd() * 4.0f;
@@ -1358,7 +1595,7 @@ void eng_render(int32_t *lr, uint32_t n, float gain)
                         }
                         if (E.bstage == 1 || E.bstage == 2) {
                             E.bgate -= 1.0f;
-                            if (E.bgate <= 0.0f) { E.bstage = 3; if (!E.mwhole || !E.active) midi_bass_off(); }
+                            if (E.bgate <= 0.0f) { E.bstage = 3; if (!E.mwhole || E.mbriff || !E.active) midi_bass_off(); }
                         }
                         amp = E.be * (1.0f + 0.3f * (float)E.bacc);       /* an accent is louder */
                     }

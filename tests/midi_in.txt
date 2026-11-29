@@ -495,8 +495,8 @@ wait 30
 expect active 0
 turn ALGO -3
 wait 30
-# MIXER (ARP): SYNTH, BASS (the BASS page's), DRUMS (MAIN's), MASTER; CC 119 synth, 7 master
-tap ARP
+# MIXER (EDIT, v62): SYNTH, BASS (the BASS page's), DRUMS (MAIN's), MASTER; CC 119 synth, 7 master
+tap EDIT
 wait 30
 expect page 8
 expect synth 100
@@ -504,7 +504,9 @@ expect master 100
 turn K1 -1
 wait 30
 expect synth 97
-tap ARP
+tap EDIT
+wait 30
+tap EDIT
 wait 30
 expect page 0
 midi TRS B1 77 00
@@ -792,7 +794,7 @@ wait 60
 tap HOME
 wait 30
 expect page 0
-# MIDI OUT's mode (HOME + ENV): as played, then whole notes, and back
+# MIDI OUT's state (HOME + ENV): the order of the presses is 0, 8, 9, 1, 2, 3, 4, 5, 6, 7, and back to 0
 tap HOME
 wait 30
 expect mout 0
@@ -802,7 +804,7 @@ tap ENV
 wait 30
 release HOME
 wait 30
-expect mout 1
+expect mout 8
 expect page 0
 press HOME
 wait 30
@@ -810,7 +812,56 @@ tap ENV
 wait 30
 release HOME
 wait 30
+expect mout 9
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 1
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
 expect mout 2
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 3
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 4
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 5
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 6
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 7
 press HOME
 wait 30
 tap ENV
@@ -893,6 +944,9 @@ wait 30
 release HOME
 wait 30
 expect page 6
+tap GLO
+wait 30
+expect page 9
 tap GLO
 wait 30
 expect page 0
@@ -994,6 +1048,8 @@ expect dhat 100
 turn K3 -1
 wait 30
 expect dhat 97
+tap GLO
+wait 30
 tap GLO
 wait 30
 expect page 0

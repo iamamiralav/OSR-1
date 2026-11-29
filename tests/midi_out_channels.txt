@@ -1,0 +1,161 @@
+# MIDI out over USB: the chord on channel 1, the bass on channel 2, the drums on channel 10 (General MIDI notes)
+wait 600
+tap LFO
+wait 30
+turn K1 3
+turn K2 40
+wait 30
+tap LFO
+wait 30
+turn SELECT 2
+wait 30
+turn ALGO 8
+wait 30
+tap EDIT
+wait 30
+turn K3 12
+wait 30
+turn K3 12
+wait 30
+tap EDIT
+wait 30
+key 9 down
+wait 20
+key 9 up
+wait 4000
+key 9 down
+wait 20
+key 9 up
+wait 300
+expect_out USB 99 24 7F
+expect_out USB 90 3A 7F
+expect_out USB 91 2B 7F
+expect_out USB 89 24 40
+expect_out USB 80 3A 40
+expect_no_out USB 90 24 7F
+# MIDI OUT state 3 (HOME + ENV three times): whole notes, the bass an octave up (43 -> 55)
+tap HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 3
+key 9 down
+wait 20
+key 9 up
+wait 4000
+expect_out USB 91 37 7F
+# state 7 (four more presses): ONE CHANNEL, the bass an octave down: everything on channel 1 (bass 43 -> 31, kick 36)
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 7
+key 9 down
+wait 20
+key 9 up
+wait 300
+out
+key 9 down
+wait 20
+key 9 up
+wait 4000
+expect_out USB 90 24 7F
+expect_out USB 90 1F 7F
+expect_no_out USB 99 24 7F
+expect_no_out USB 91 1F 7F
+# state 8 (one more press): whole chords, the bass as its groove: a bass note on and off at each hit, the chord held
+key 9 down
+wait 20
+key 9 up
+wait 300
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 8
+out
+key 9 down
+wait 20
+key 9 up
+wait 4000
+expect_out USB 91 2B 7F
+expect_out USB 81 2B 40
+expect_no_out USB 80 3A 40
+# state 9 (one more press): WHOLE + ALL GROOVES: the chord whole on channel 1, and its rhythm hits again on channel 3 (note on and off at each hit)
+key 9 down
+wait 20
+key 9 up
+wait 300
+press HOME
+wait 30
+tap ENV
+wait 30
+release HOME
+wait 30
+expect mout 9
+out
+key 9 down
+wait 20
+key 9 up
+wait 4000
+expect_out USB 90 3A 7F
+expect_out USB 92 3A 7F
+expect_out USB 82 3A 40
+expect_out USB 91 2B 7F
+expect_no_out USB 80 3A 40
